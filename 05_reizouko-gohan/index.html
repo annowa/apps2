@@ -162,6 +162,7 @@ ol.how{margin:0;padding-left:1.4em;display:grid;gap:6px;font-size:15px}
       <label class="toggle"><input type="checkbox" id="strict" checked> 家にあるものだけで作る（買い足しなし）</label>
       <label class="toggle" id="aiWrap" hidden><input type="checkbox" id="useAi" checked> AIに考えてもらう（オフにすると、アプリに入っているレシピから選びます）</label>
       <button type="button" class="btn main big" id="go">レシピを考える</button>
+      <p class="note" id="aiNote" hidden>AIを使うときは、食材・調味料・道具の名前（写真のときは写真）を、レシピや読み取りのためだけにAIへ送ります。このアプリの外には残しません。</p>
       <p class="status" id="status" role="status"></p>
     </div>
     <div class="recipes" id="recipes"></div>
@@ -416,21 +417,45 @@ const localSuggest=(shift=0)=>{
   });
 };
 
-/* ===== AI（claude.ai で開いたときだけ） ===== */
+/* ===== AI =====
+   claude.ai で開いたとき：claude.use('sample')（見ている人の Claude で動く）
+   公開版（GitHub Pages）：AI中継（Cloudflare Workers、_server/reizouko-worker.js）。鍵は中継の中にあり、このページには無い。
+   AI_URL が空なら、公開版はAIなし（アプリ内レシピ）で動く。 */
+const AI_URL='';
 const sampleP=window.claude?.use?window.claude.use('sample').catch(()=>null):Promise.resolve(null);
-let sample=null,imgOk=false;
-sampleP.then(async s=>{sample=s;if(!s)return applyAi();try{const l=await s.limits();imgOk=!!l?.images;if(imgOk){for(const id of ['phFood','phReceipt','phSea','phTool'])$(id).accept=l.images.mediaTypes.join(',')}}catch(e){}applyAi()});
+let sample=null,imgOk=false,aiMode=null;
+sampleP.then(async s=>{sample=s;
+  if(s){aiMode='sample';try{const l=await s.limits();imgOk=!!l?.images;if(imgOk){for(const id of ['phFood','phReceipt','phSea','phTool'])$(id).accept=l.images.mediaTypes.join(',')}}catch(e){}}
+  else if(AI_URL&&!window.claude){aiMode='proxy';imgOk=true}
+  applyAi()});
 function applyAi(){
-  document.querySelectorAll('.ai-only').forEach(el=>el.hidden=!(sample&&imgOk));
-  document.querySelectorAll('.no-ai').forEach(el=>el.hidden=!!(sample&&imgOk));
-  $('aiWrap').hidden=!sample;
+  document.querySelectorAll('.ai-only').forEach(el=>el.hidden=!(aiMode&&imgOk));
+  document.querySelectorAll('.no-ai').forEach(el=>el.hidden=!!(aiMode&&imgOk));
+  $('aiWrap').hidden=!aiMode;
+  $('aiNote').hidden=aiMode!=='proxy';
 }
-const aiErr=e=>{const c=e&&e.code;return c==='not_granted'?'AIの利用が許可されていません':c==='rate_limited'?'いまは混み合っています。少し待ってからもう一度':c==='images_unavailable'||c==='image_rejected'?'この写真は読み込めませんでした':c==='invalid_json'?'うまく読み取れませんでした。もう一度お試しください':'AIにつながりませんでした'};
+/* 公開版のAI中継に送る */
+async function proxy(body){
+  let res;
+  try{res=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+  catch(e){throw {code:'offline'}}
+  let j=null;try{j=await res.json()}catch(e){}
+  if(!j||!j.ok)throw {code:(j&&j.code)||'upstream_error'};
+  return j.data;
+}
+const toB64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(blob)});
+const aiErr=e=>{const c=e&&e.code;return c==='not_granted'?'AIの利用が許可されていません':c==='rate_limited'||c==='busy'?'いまは混み合っています。少し待ってからもう一度':c==='limit'?'今日のAIの回数を使い切りました。明日また使えます':c==='offline'?'インターネットにつながっていません':c==='images_unavailable'||c==='image_rejected'||c==='too_large'?'この写真は読み込めませんでした':c==='invalid_json'?'うまく読み取れませんでした。もう一度お試しください':c==='refusal'?'この内容ではAIが答えられませんでした':'AIにつながりませんでした'};
 const num0=v=>Number.isFinite(+v)?+v:0;
 
 async function aiSuggest(){
   const P=S.pref;
   const foods=[...S.foods].sort((a,b)=>a.added.localeCompare(b.added)).map(f=>f.name+(daysAgo(f.added)>=4?'（'+daysAgo(f.added)+'日前から）':''));
+  const res=aiMode==='proxy'
+    ?await proxy({kind:'recipe',n:P.n,time:P.time,mood:P.mood,genre:P.genre,strict:P.strict,foods,sea:[...seaSet()],tools:[...toolSet()]})
+    :await sampleRecipe(P,foods);
+  return parseRecipes(res,P);
+}
+async function sampleRecipe(P,foods){
   const prompt=`あなたは家庭料理の先生です。次の条件で、家庭で作れるレシピを3つ考えてください。
 - 人数：${P.n}人分
 - 調理時間：${P.time>=60?'60分以上でもよい':P.time+'分以内'}
@@ -444,9 +469,10 @@ ${P.strict?'- 食材・調味料・器具は上の一覧にあるものだけを
 JSONだけで答えてください。形：
 {"recipes":[{"title":"料理名","minutes":15,"genre":"和","point":"30字以内の特徴","ingredients":[{"name":"豚こま","amount":"160g","grams":160,"kcal":350,"protein":28,"fat":26,"carbs":0,"salt":0.2}],"seasonings":[{"name":"しょうゆ","amount":"大さじ1"}],"tools":["フライパン"],"missing":[],"steps":["手順1","手順2"]}]}
 ingredients の grams はグラムの推定、kcal〜salt はその分量の合計の推定値。調味料は seasonings に入れ、ingredients には入れない。`;
-  const res=await sample.json(prompt,{modelTier:'default',cache:false});
+  return sample.json(prompt,{modelTier:'default',cache:false});
+}
+function parseRecipes(res,P){
   const list=Array.isArray(res?.recipes)?res.recipes:[];
-  const have=haveKeys();
   return list.slice(0,3).filter(r=>r&&typeof r.title==='string').map(r=>{
     const ing=(Array.isArray(r.ingredients)?r.ingredients:[]).filter(x=>x&&x.name).map(x=>{const key=keyOf(x.name);const g=num0(x.grams);
       return {name:String(x.name),key:key&&g>0?key:null,g,amount:String(x.amount||(g?g+'g':'')),missing:(Array.isArray(r.missing)?r.missing:[]).some(m=>String(m).includes(String(x.name))),est:{kcal:num0(x.kcal),p:num0(x.protein),f:num0(x.fat),c:num0(x.carbs),salt:num0(x.salt)}}});
@@ -502,7 +528,7 @@ async function go(isMore){
   const btn=$('go');btn.disabled=true;$('status').textContent='';
   if(!isMore)shift=0;
   let list=[];
-  if(sample&&S.pref.ai){
+  if(aiMode&&S.pref.ai){
     $('status').textContent='AIがレシピを考えています（20〜40秒ほど）…';
     try{list=await aiSuggest();$('status').textContent=list.length?'AIが考えたレシピです。':'うまく考えられませんでした。条件を変えてお試しください。'}
     catch(e){list=localSuggest(shift);$('status').textContent=aiErr(e)+'。代わりにアプリ内のレシピから選びました。'}
@@ -575,11 +601,13 @@ const PROMPTS={
 };
 let pending=null;
 async function fromPhoto(kind,input){
-  const f=input.files&&input.files[0];input.value='';if(!f||!sample)return;
+  const f=input.files&&input.files[0];input.value='';if(!f||!aiMode)return;
   toast('写真を読み取っています…');
   try{
     const blob=await shrink(f);
-    const r=await sample.json(PROMPTS[kind],{images:[blob],modelTier:'default',cache:false});
+    const r=aiMode==='proxy'
+      ?await proxy({kind:'photo',mode:kind,mediaType:blob.type||'image/jpeg',image:await toB64(blob)})
+      :await sample.json(PROMPTS[kind],{images:[blob],modelTier:'default',cache:false});
     const strs=a=>(Array.isArray(a)?a:[]).map(x=>String(x).trim().slice(0,30)).filter(Boolean);
     let items=[];
     if(kind==='receipt'){items=[...strs(r?.foods).map(n=>({n,k:'food'})),...strs(r?.seasonings).map(n=>({n,k:'sea'}))]}
