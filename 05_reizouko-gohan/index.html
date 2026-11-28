@@ -1,0 +1,658 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>冷蔵庫ごはん</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f7a46">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="冷蔵庫ごはん">
+<!-- /PWA -->
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* LAYOUT: 台所のメモ帳。上に「つくる・冷蔵庫・調味料と道具・きろく」の4つの棚、つくる棚は条件→レシピ札が縦に並ぶ */
+:root{
+  --bg:#f3f6f3; --card:#ffffff; --ink:#17231d; --sub:#56665c; --rule:#d3ddd5;
+  --leaf:#2f7a46; --leaf-soft:#e3f0e6; --yolk:#c98a00; --yolk-soft:#fbefcf; --miss:#b8392a; --miss-soft:#f8e1dd;
+  --on-leaf:#ffffff;
+  --f-disp:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --f-body:"Noto Sans JP","Hiragino Sans",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111814; --card:#19221d; --ink:#e7eee9; --sub:#9aaba0; --rule:#2c3a32;
+  --leaf:#6cc489; --leaf-soft:#1f3326; --yolk:#f0bf4a; --yolk-soft:#3a2f12; --miss:#ff7a66; --miss-soft:#3d1f1a;
+  --on-leaf:#0d1a12; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111814; --card:#19221d; --ink:#e7eee9; --sub:#9aaba0; --rule:#2c3a32;
+  --leaf:#6cc489; --leaf-soft:#1f3326; --yolk:#f0bf4a; --yolk-soft:#3a2f12; --miss:#ff7a66; --miss-soft:#3d1f1a;
+  --on-leaf:#0d1a12; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--f-body);overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding-block:20px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-disp);text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,6vw,38px);font-weight:900;letter-spacing:.02em}
+h1 span{color:var(--leaf)}
+h2{font-size:21px;font-weight:900}
+h3{font-size:17px;font-weight:700}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
+.counts{color:var(--sub);font-size:14px;font-variant-numeric:tabular-nums}
+.note{color:var(--sub);font-size:14px;margin:0}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:16px 0 18px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:6px}
+.tabs button{font:700 15px/1.2 var(--f-disp);min-height:48px;border:2px solid var(--rule);background:var(--card);color:var(--ink);border-radius:10px;cursor:pointer;padding:4px}
+.tabs button[aria-selected="true"]{background:var(--leaf);border-color:var(--leaf);color:var(--on-leaf)}
+.steps{display:flex;gap:8px;margin:16px 0 14px;flex-wrap:wrap}
+.steps span{font:700 14px var(--f-disp);padding:6px 12px;border-radius:999px;background:var(--card);border:1px solid var(--rule);color:var(--sub)}
+.steps span.on{background:var(--leaf);border-color:var(--leaf);color:var(--on-leaf)}
+section.panel{display:grid;gap:18px}
+.box{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:16px;display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lbl{font:700 14px var(--f-disp);color:var(--sub);letter-spacing:.04em}
+input[type=text],input[type=number]{font:16px var(--f-body);min-height:48px;padding:0 12px;border:1.5px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);flex:1 1 200px}
+button{font-family:var(--f-body)}
+.btn{font:700 16px/1.2 var(--f-disp);min-height:48px;padding:0 18px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+.btn.main{background:var(--leaf);border-color:var(--leaf);color:var(--on-leaf)}
+.btn.big{width:100%;min-height:58px;font-size:19px}
+.btn.ghost{border-color:var(--rule)}
+.btn[disabled]{opacity:.55;cursor:wait}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:500 15px/1.2 var(--f-body);min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed="true"]{background:var(--leaf-soft);border-color:var(--leaf);color:var(--ink);font-weight:700}
+.chip[aria-pressed="true"]::before{content:"✓";color:var(--leaf);font-weight:900}
+:focus-visible{outline:3px solid var(--yolk);outline-offset:2px}
+.photo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.photo label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border:2px dashed var(--leaf);border-radius:12px;color:var(--leaf);font:700 16px var(--f-disp);cursor:pointer;text-align:center;padding:6px 10px;background:var(--card)}
+.photo label:focus-within{outline:3px solid var(--yolk);outline-offset:2px}
+.photo input{position:absolute;opacity:0;width:1px;height:1px}
+.offline{font-size:14px;color:var(--sub);background:var(--bg);border-radius:10px;padding:10px 12px;margin:0}
+.foods{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.foods li{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:10px;align-items:center;border-bottom:1px solid var(--rule);padding:6px 0}
+.foods .nm{font-weight:700;overflow-wrap:anywhere}
+.foods .age{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+.foods .age.old{color:var(--yolk);font-weight:700}
+.foods button{min-height:44px;border:1px solid var(--rule);background:var(--card);color:var(--sub);border-radius:8px;cursor:pointer;font-size:16px}
+.empty{color:var(--sub);font-size:14px;padding:6px 0}
+/* つくる */
+.cond{display:grid;gap:14px}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:48px;height:48px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:900 22px var(--f-disp);cursor:pointer}
+.stepper output{font:900 30px var(--f-disp);min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}
+.toggle{display:flex;gap:10px;align-items:center;font-size:15px;cursor:pointer}
+.toggle input{width:22px;height:22px;accent-color:var(--leaf)}
+.status{font-size:15px;color:var(--sub);min-height:1.5em;margin:0}
+.recipes{display:grid;gap:16px}
+.rc{background:var(--card);border:1px solid var(--rule);border-left:6px solid var(--leaf);border-radius:14px;padding:16px;display:grid;gap:12px}
+.rc .top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;justify-content:space-between}
+.rc h3{font-size:21px;font-weight:900}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--leaf-soft);color:var(--ink)}
+.tag.time{background:var(--yolk-soft)}
+.tag.miss{background:var(--miss-soft);color:var(--miss)}
+.point{margin:0;color:var(--sub);font-size:15px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.ing{list-style:none;margin:0;padding:0;font-size:15px}
+.ing li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted var(--rule);padding:4px 0}
+.ing li span:last-child{color:var(--sub);text-align:right;font-variant-numeric:tabular-nums}
+.ing li.miss span:first-child{color:var(--miss);font-weight:700}
+.ing li.miss span:first-child::after{content:"（買い足し）";font-size:12px}
+ol.how{margin:0;padding-left:1.4em;display:grid;gap:6px;font-size:15px}
+.nut{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;background:var(--bg);border-radius:12px;padding:12px}
+.kcal{font:900 40px/1 var(--f-disp);color:var(--yolk);font-variant-numeric:tabular-nums}
+.kcal small{font-size:15px;color:var(--sub);font-weight:700;margin-left:2px}
+.pfc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:13px;color:var(--sub);text-align:center}
+.pfc b{display:block;font:900 19px var(--f-disp);color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{grid-column:1/-1;display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--rule)}
+.bar i{display:block;height:100%}
+.bar .p{background:var(--leaf)}.bar .f{background:var(--yolk)}.bar .c{background:var(--sub)}
+.nutnote{grid-column:1/-1;font-size:12px;color:var(--sub);margin:0}
+.used{display:grid;gap:8px;background:var(--leaf-soft);border-radius:12px;padding:12px}
+/* 写真の確認 */
+.sheet{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 45%,transparent);display:flex;align-items:flex-end;justify-content:center;z-index:20;padding:12px max(12px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.sheet .in{background:var(--card);border-radius:16px;padding:16px;width:min(560px,100%);max-height:85vh;overflow:auto;display:grid;gap:12px}
+.pick{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pick li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:center}
+.pick input[type=checkbox]{width:22px;height:22px;accent-color:var(--leaf)}
+.pick input[type=text]{min-height:44px}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:10px;border-bottom:1px solid var(--rule);padding:8px 0;font-size:15px;align-items:baseline}
+.hist .d{color:var(--sub);font-variant-numeric:tabular-nums}
+.hist .k{font-weight:700;color:var(--yolk);font-variant-numeric:tabular-nums;white-space:nowrap}
+.file{position:relative}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within{outline:3px solid var(--yolk);outline-offset:2px;border-radius:10px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
+.toast.on{opacity:1}
+@media (max-width:620px){.two{grid-template-columns:minmax(0,1fr)}.tabs button{font-size:14px}}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+
+<div class="wrap">
+  <div class="head">
+    <h1>冷蔵庫<span>ごはん</span></h1>
+    <span class="counts" id="counts"></span>
+  </div>
+  <p class="note">家にある食材・調味料・道具だけで、人数と時間と気分に合うレシピを出します。カロリーと栄養も1人分で計算します。</p>
+
+  <div class="steps" id="steps" hidden>
+    <span data-s="foods">① 冷蔵庫の中身</span><span data-s="sea">② 調味料</span><span data-s="tools">③ 調理器具</span>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist">
+    <button type="button" role="tab" data-t="make" id="tab-make">つくる</button>
+    <button type="button" role="tab" data-t="foods" id="tab-foods">冷蔵庫</button>
+    <button type="button" role="tab" data-t="sea" id="tab-sea">調味料・道具</button>
+    <button type="button" role="tab" data-t="log" id="tab-log">きろく</button>
+  </nav>
+
+  <!-- つくる -->
+  <section class="panel" id="p-make">
+    <div class="box cond">
+      <div class="row" style="justify-content:space-between">
+        <span class="lbl">人数</span>
+        <div class="stepper"><button type="button" id="nMinus" aria-label="1人へらす">−</button><output id="nOut">2人</output><button type="button" id="nPlus" aria-label="1人ふやす">＋</button></div>
+      </div>
+      <div><div class="lbl">使える時間</div><div class="chips" id="timeChips"></div></div>
+      <div><div class="lbl">気分</div><div class="chips" id="moodChips"></div></div>
+      <div><div class="lbl">ジャンル</div><div class="chips" id="genreChips"></div></div>
+      <label class="toggle"><input type="checkbox" id="strict" checked> 家にあるものだけで作る（買い足しなし）</label>
+      <label class="toggle" id="aiWrap" hidden><input type="checkbox" id="useAi" checked> AIに考えてもらう（オフにすると、アプリに入っているレシピから選びます）</label>
+      <button type="button" class="btn main big" id="go">レシピを考える</button>
+      <p class="status" id="status" role="status"></p>
+    </div>
+    <div class="recipes" id="recipes"></div>
+  </section>
+
+  <!-- 冷蔵庫 -->
+  <section class="panel" id="p-foods" hidden>
+    <div class="box">
+      <h2>冷蔵庫の中身</h2>
+      <form class="row" id="foodForm">
+        <input type="text" id="foodIn" placeholder="例：豚こま、キャベツ、卵" aria-label="食材の名前" autocomplete="off">
+        <button class="btn main" type="submit">追加</button>
+      </form>
+      <p class="note">「、」で区切ると、まとめて追加できます。</p>
+      <div class="photo ai-only">
+        <label>食材を写真で追加<input type="file" id="phFood" accept="image/*"></label>
+        <label>レシートで追加<input type="file" id="phReceipt" accept="image/*"></label>
+      </div>
+      <p class="offline no-ai">写真での登録とAIのレシピは、claude.ai で開いたときに使えます。ここでは文字とボタンで登録します。</p>
+      <div><div class="lbl">よく使う食材（押すと追加・もう一度で外す）</div><div class="chips" id="commonChips"></div></div>
+    </div>
+    <div class="box">
+      <div class="row" style="justify-content:space-between"><h3>いま入っているもの</h3><span class="note" id="foodCount"></span></div>
+      <ul class="foods" id="foodList"></ul>
+      <p class="note">追加してから日がたったものは黄色で出ます。レシピはそれを先に使うように選びます。</p>
+    </div>
+    <button type="button" class="btn main big" id="next1" hidden>次へ：調味料</button>
+  </section>
+
+  <!-- 調味料・道具 -->
+  <section class="panel" id="p-sea" hidden>
+    <div class="box" id="seaBox">
+      <h2>調味料</h2>
+      <p class="note">持っているものに印をつけます。よく使うものは最初から印がついています。</p>
+      <div><div class="lbl">基本</div><div class="chips" id="seaBasic"></div></div>
+      <div><div class="lbl">あると便利</div><div class="chips" id="seaMore"></div></div>
+      <div id="seaCustomWrap"><div class="lbl">自分で足したもの</div><div class="chips" id="seaCustom"></div></div>
+      <form class="row" id="seaForm"><input type="text" id="seaIn" placeholder="ほかの調味料（例：ナンプラー）" aria-label="調味料の名前" autocomplete="off"><button class="btn" type="submit">追加</button></form>
+      <div class="photo ai-only"><label>調味料を写真で追加<input type="file" id="phSea" accept="image/*"></label></div>
+    </div>
+    <button type="button" class="btn main big" id="next2" hidden>次へ：調理器具</button>
+    <div class="box" id="toolBox">
+      <h2>調理器具</h2>
+      <div class="chips" id="toolChips"></div>
+      <div id="toolCustomWrap"><div class="lbl">自分で足したもの</div><div class="chips" id="toolCustom"></div></div>
+      <form class="row" id="toolForm"><input type="text" id="toolIn" placeholder="ほかの道具（例：スキレット）" aria-label="調理器具の名前" autocomplete="off"><button class="btn" type="submit">追加</button></form>
+      <div class="photo ai-only"><label>道具を写真で追加<input type="file" id="phTool" accept="image/*"></label></div>
+    </div>
+    <button type="button" class="btn main big" id="next3" hidden>登録して、はじめる</button>
+  </section>
+
+  <!-- きろく -->
+  <section class="panel" id="p-log" hidden>
+    <div class="box">
+      <h2>作ったもの</h2>
+      <ul class="hist" id="histList"></ul>
+    </div>
+    <div class="box">
+      <h3>書き出し・読み込み</h3>
+      <p class="note">データはこの端末の中だけにあります。機種変更の前に書き出しておくと、読み込んで続きから使えます。</p>
+      <div class="row">
+        <button type="button" class="btn" id="exp">書き出す</button>
+        <label class="btn file" style="display:inline-flex;align-items:center">読み込む<input type="file" id="imp" accept="application/json,.json"></label>
+        <button type="button" class="btn ghost" id="wipe">はじめからやり直す</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="in" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle">写真から見つけたもの</h2>
+    <p class="note" id="sheetNote">追加するものに印をつけます。名前は直せます。</p>
+    <ul class="pick" id="pickList"></ul>
+    <div class="row"><button type="button" class="btn main" id="pickOk">追加する</button><button type="button" class="btn ghost" id="pickNo">やめる</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* PWA：自前の置き場（GitHub Pagesなど）でだけ service worker を登録。claude.ai のArtifactの中では何もしない */
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+/* ===== 食品の栄養（100gあたり：kcal, たんぱく質, 脂質, 炭水化物, 食塩相当量）。日本食品標準成分表をもとにした目安 ===== */
+const F={
+ rice:{n:'ごはん',a:['ごはん','ご飯','白米','米'],v:[156,2.5,.3,37.1,0],u:['杯',150]},
+ pasta:{n:'パスタ',a:['パスタ','スパゲッティ','スパゲティ','マカロニ'],v:[347,12.9,1.8,73.1,0],u:['人分',90]},
+ udon:{n:'うどん',a:['うどん'],v:[95,2.6,.4,21.6,.3],u:['玉',200]},
+ noodle:{n:'焼きそば麺',a:['焼きそば','焼そば','中華麺','中華めん','ラーメン'],v:[198,4.9,1.7,38.4,.4],u:['玉',150]},
+ bread:{n:'食パン',a:['食パン','パン'],v:[248,8.9,4.1,46.4,1.2],u:['枚',60]},
+ egg:{n:'卵',a:['卵','たまご','玉子','タマゴ'],v:[142,12.2,10.2,.4,.4],u:['個',50]},
+ pork:{n:'豚肉',a:['豚こま','豚肉','豚ロース','豚もも','豚小間','豚切り落とし','豚'],v:[220,18,16,.2,.1],u:null},
+ porkbelly:{n:'豚バラ',a:['豚バラ','バラ肉','豚ばら'],v:[366,14.4,35.4,.1,.1],u:null},
+ chicken:{n:'鶏もも',a:['鶏もも','鶏肉','とりもも','鶏モモ','チキン','鶏'],v:[190,16.6,14.2,0,.2],u:['枚',250]},
+ breast:{n:'鶏むね',a:['鶏むね','鶏胸','とりむね','鶏ムネ','ささみ'],v:[113,23.3,1.9,.1,.1],u:['枚',250]},
+ mince:{n:'ひき肉',a:['ひき肉','挽肉','挽き肉','ミンチ','合いびき','合挽'],v:[248,17.3,20.7,.1,.2],u:null},
+ beef:{n:'牛肉',a:['牛こま','牛肉','牛'],v:[250,17,20,.3,.1],u:null},
+ salmon:{n:'鮭',a:['鮭','さけ','サーモン','しゃけ'],v:[124,22.3,4.1,.1,.2],u:['切れ',80]},
+ tuna:{n:'ツナ缶',a:['ツナ','シーチキン'],v:[265,17.7,21.7,.1,.9],u:['缶',70]},
+ bacon:{n:'ベーコン',a:['ベーコン'],v:[400,12.9,39.1,.3,2],u:['枚',18]},
+ sausage:{n:'ウインナー',a:['ウインナー','ウィンナー','ソーセージ'],v:[319,11.5,30.6,3.3,1.9],u:['本',20]},
+ ham:{n:'ハム',a:['ハム'],v:[211,18.6,14.5,2,2.3],u:['枚',10]},
+ tofu:{n:'豆腐',a:['豆腐','とうふ','トウフ'],v:[73,7,4.9,1.5,0],u:['丁',300]},
+ atsuage:{n:'厚揚げ',a:['厚揚げ','あつあげ'],v:[143,10.7,11.3,.9,0],u:['枚',150]},
+ natto:{n:'納豆',a:['納豆'],v:[190,16.5,10,12.1,0],u:['パック',45]},
+ cabbage:{n:'キャベツ',a:['キャベツ'],v:[21,1.3,.2,5.2,0],u:['個',1200]},
+ onion:{n:'玉ねぎ',a:['玉ねぎ','たまねぎ','タマネギ','玉葱'],v:[33,1,.1,8.4,0],u:['個',200]},
+ carrot:{n:'にんじん',a:['にんじん','人参','ニンジン'],v:[35,.7,.2,8.7,.1],u:['本',150]},
+ potato:{n:'じゃがいも',a:['じゃがいも','ジャガイモ','じゃが芋','馬鈴薯','ポテト'],v:[59,1.8,.1,17.3,0],u:['個',150]},
+ negi:{n:'ねぎ',a:['長ねぎ','長ネギ','青ねぎ','小ねぎ','万能ねぎ','ねぎ','ネギ','葱'],v:[35,1.4,.1,8.3,0],u:['本',100]},
+ spinach:{n:'ほうれん草',a:['ほうれん草','ほうれんそう','小松菜','青菜'],v:[18,2.2,.4,3.1,0],u:['束',200]},
+ moyashi:{n:'もやし',a:['もやし','モヤシ'],v:[15,1.7,.1,2.6,0],u:['袋',200]},
+ pepper:{n:'ピーマン',a:['ピーマン','パプリカ'],v:[20,.9,.2,5.1,0],u:['個',35]},
+ tomato:{n:'トマト',a:['トマト','ミニトマト'],v:[20,.7,.1,4.7,0],u:['個',150]},
+ cucumber:{n:'きゅうり',a:['きゅうり','キュウリ','胡瓜'],v:[13,1,.1,3,0],u:['本',100]},
+ eggplant:{n:'なす',a:['なす','ナス','茄子'],v:[18,1.1,.1,5.1,0],u:['本',80]},
+ daikon:{n:'大根',a:['大根','だいこん','ダイコン'],v:[15,.5,.1,4.1,0],u:['本',1000]},
+ broccoli:{n:'ブロッコリー',a:['ブロッコリー'],v:[37,5.4,.6,6.6,.1],u:['株',250]},
+ mushroom:{n:'きのこ',a:['しめじ','えのき','まいたけ','舞茸','エリンギ','しいたけ','椎茸','マッシュルーム','きのこ','キノコ'],v:[26,2.7,.5,4.8,0],u:['袋',100]},
+ hakusai:{n:'白菜',a:['白菜','はくさい','ハクサイ'],v:[13,.8,.1,3.2,0],u:['個',2000]},
+ cheese:{n:'チーズ',a:['チーズ'],v:[313,22.7,26,1.3,2.8],u:null},
+ milk:{n:'牛乳',a:['牛乳','ミルク'],v:[61,3.3,3.8,4.8,.1],u:null},
+ kimchi:{n:'キムチ',a:['キムチ'],v:[27,2.3,.1,5.4,2.9],u:null},
+};
+/* 調味料（小さじ1あたり：g, kcal, P, F, C, 食塩） */
+const SEA={
+ '塩':[6,0,0,0,0,6],'こしょう':[2,7,.2,.1,1.3,0],'砂糖':[3,12,0,0,3,0],'しょうゆ':[6,5,.5,0,.5,.9],'みそ':[6,11,.7,.4,1.3,.7],'酢':[5,1,0,0,.1,0],'サラダ油':[4,37,0,4,0,0],
+ 'みりん':[6,14,0,0,2.6,0],'酒':[5,5,0,0,.2,0],'ごま油':[4,37,0,4,0,0],'バター':[4,28,0,3.2,0,.1],'マヨネーズ':[4,27,.1,3,0,.1],'ケチャップ':[5,6,.1,0,1.4,.2],'ソース':[6,7,.1,0,1.6,.5],
+ 'ポン酢':[6,3,.2,0,.5,.5],'めんつゆ':[6,6,.3,0,1.2,.6],'和風だし':[3,7,.7,0,.9,1.2],'鶏がらスープの素':[2.5,5,.3,.1,.9,1.2],'コンソメ':[3,7,.2,.1,1.3,1.3],
+ '片栗粉':[3,10,0,0,2.4,0],'小麦粉':[3,11,.2,0,2.2,0],'にんにく':[3,4,.2,0,.8,0],'しょうが':[3,1,0,0,.2,0],'豆板醤':[6,3,.1,.1,.5,1.1],'オイスターソース':[6,6,.5,0,1.1,.7],'ごま':[3,18,.6,1.6,.6,0]
+};
+const SEA_BASIC=['塩','こしょう','砂糖','しょうゆ','みそ','酢','サラダ油'];
+const SEA_DEFAULT=['塩','こしょう','砂糖','しょうゆ','サラダ油'];
+const SEA_MORE=['みりん','酒','ごま油','バター','マヨネーズ','ケチャップ','ソース','ポン酢','めんつゆ','和風だし','鶏がらスープの素','コンソメ','片栗粉','小麦粉','にんにく','しょうが','豆板醤','オイスターソース','ごま'];
+const TOOLS=['包丁・まな板','フライパン','鍋','電子レンジ','炊飯器','トースター','オーブン','魚焼きグリル','電気ケトル','ホットプレート','圧力鍋','ミキサー'];
+const TOOL_DEFAULT=['包丁・まな板','フライパン','鍋','電子レンジ'];
+const COMMON=['卵','豚こま','鶏もも','鶏むね','ひき肉','ベーコン','ウインナー','ハム','ツナ缶','鮭','豆腐','納豆','キャベツ','玉ねぎ','にんじん','じゃがいも','長ねぎ','もやし','ピーマン','トマト','きゅうり','なす','大根','ほうれん草','ブロッコリー','しめじ','白菜','チーズ','牛乳','キムチ','ごはん','パスタ','うどん','食パン'];
+
+/* ===== アプリに入っているレシピ（1人分の分量。i:[食材, g, 1=なくてもよい], s:[調味料, 小さじ, 1=なくてもよい], tl:[[どれか1つ]]） ===== */
+const R=[
+ {t:'豚こまとキャベツのみそ炒め',m:15,g:'和',k:['こってり','がっつり'],tl:[['フライパン']],i:[['pork|porkbelly',80],['cabbage',100],['carrot',20,1]],s:[['みそ',1.5],['砂糖',.5],['酒',1,1],['サラダ油',.5]],st:['キャベツはざく切り、にんじんは細切りにする。みそ・砂糖・酒を混ぜておく。','フライパンに油を熱し、豚肉を炒める。色が変わったら野菜を入れて強火で炒める。','合わせたみそを回し入れ、全体にからめる。']},
+ {t:'親子丼',m:20,g:'和',k:['あったか','がっつり'],tl:[['フライパン','鍋']],i:[['chicken|breast',80],['egg',60],['onion',50],['rice',200],['negi',5,1]],s:[['しょうゆ',1.5],['みりん',1.5],['砂糖',.5],['和風だし',.3,1]],st:['鶏肉は一口大、玉ねぎは薄切りにする。','水大さじ3と調味料を煮立て、玉ねぎと鶏肉を入れてふたをし、中火で5分煮る。','溶き卵を回し入れ、半熟でごはんにのせる。']},
+ {t:'もやしの卵炒め',m:10,g:'中',k:['ヘルシー','さっぱり'],tl:[['フライパン']],i:[['moyashi',100],['egg',50],['negi',5,1]],s:[['鶏がらスープの素',.3],['しょうゆ',.3],['ごま油',.5],['こしょう',.1,1]],st:['卵を溶いて、ごま油で半熟に炒めて取り出す。','同じフライパンでもやしを強火で1分炒める。','卵を戻し、鶏がらスープの素・しょうゆ・こしょうで味をととのえる。']},
+ {t:'鮭のバターしょうゆ焼き',m:15,g:'和',k:['こってり'],tl:[['フライパン']],i:[['salmon',80],['mushroom',30,1]],s:[['バター',1],['しょうゆ',.5],['こしょう',.1,1]],st:['鮭の水気をふき、こしょうをふる。','バターを溶かしたフライパンで鮭を両面焼く（片面3分ずつ）。きのこも一緒に焼く。','しょうゆを回しかけてからめる。']},
+ {t:'豆腐とねぎのみそ汁',m:10,g:'和',k:['あったか','ヘルシー'],tl:[['鍋']],i:[['tofu',50],['negi',10]],s:[['みそ',2],['和風だし',.3]],st:['鍋に水150ml（1人分）と和風だしを入れて温める。','さいの目に切った豆腐を入れて1〜2分煮る。','火を止めてみそを溶き、小口切りのねぎを散らす。']},
+ {t:'ツナとキャベツのパスタ',m:20,g:'洋',k:['がっつり','さっぱり'],tl:[['鍋'],['フライパン']],i:[['pasta',90],['tuna',35],['cabbage',60],['onion',20,1]],s:[['しょうゆ',.5],['塩',.3],['サラダ油',.5],['にんにく',.3,1],['こしょう',.1,1]],st:['たっぷりの湯に塩を入れ、パスタを表示時間どおりゆでる。最後の1分でキャベツも入れる。','フライパンに油とにんにくを温め、ツナを入れる。','ゆで汁大さじ2・パスタ・キャベツを入れてあえ、しょうゆとこしょうで味をととのえる。']},
+ {t:'ナポリタン',m:20,g:'洋',k:['こってり','がっつり'],tl:[['鍋'],['フライパン']],i:[['pasta',90],['sausage|bacon|ham',30],['onion',30],['pepper',20,1]],s:[['ケチャップ',3],['バター',.5,1],['サラダ油',.5]],st:['パスタを表示時間どおりゆでる。','玉ねぎ・ピーマン・ウインナーを切り、油で炒める。','パスタとケチャップを入れて炒め合わせ、最後にバターをからめる。']},
+ {t:'肉じゃが',m:30,g:'和',k:['あったか'],tl:[['鍋']],i:[['pork|beef|porkbelly',50],['potato',120],['onion',50],['carrot',30,1]],s:[['しょうゆ',1.5],['砂糖',1],['みりん',1,1],['酒',1,1],['和風だし',.3,1],['サラダ油',.3]],st:['じゃがいもは大きめの一口大、玉ねぎはくし形、にんじんは乱切りにする。','鍋で肉を炒め、野菜を加えて油が回ったら、ひたひたの水と調味料を入れる。','落としぶたをして弱めの中火で15分、じゃがいもがやわらかくなるまで煮る。']},
+ {t:'鶏むねのレンジ蒸し ねぎポン酢',m:15,g:'和',k:['さっぱり','ヘルシー'],tl:[['電子レンジ']],i:[['breast',100],['negi',15],['cucumber',30,1]],s:[['ポン酢',1.5],['ごま油',.5],['酒',.5,1]],st:['鶏むねにフォークで穴をあけ、酒をふって耐熱皿にのせる。','ふんわりラップをして600Wで4分（2人分なら6分）。そのまま3分おく。','そぎ切りにして、刻んだねぎ・ポン酢・ごま油をかける。']},
+ {t:'豚の生姜焼き',m:15,g:'和',k:['がっつり','こってり'],tl:[['フライパン']],i:[['pork|porkbelly',100],['onion',40],['cabbage',50,1]],s:[['しょうゆ',1.5],['みりん',1],['酒',1,1],['しょうが',.5],['砂糖',.3,1],['サラダ油',.5]],st:['しょうゆ・みりん・酒・しょうがを混ぜておく。','油で薄切りの玉ねぎと豚肉を炒める。','たれを入れてからめ、せん切りキャベツを添える。']},
+ {t:'卵チャーハン',m:15,g:'中',k:['がっつり'],tl:[['フライパン']],i:[['rice',200],['egg',50],['negi',15,1],['ham|bacon|sausage',15,1]],s:[['鶏がらスープの素',.5],['しょうゆ',.3],['塩',.1],['こしょう',.1,1],['サラダ油',1]],st:['ねぎとハムを細かく切る。','強火で油を熱し、溶き卵を入れてすぐごはんを加え、ほぐしながら炒める。','具を入れ、鶏がらスープの素・塩・こしょう、最後にしょうゆを鍋肌から回し入れる。']},
+ {t:'麻婆豆腐',m:20,g:'中',k:['ピリ辛','あったか'],tl:[['フライパン']],i:[['tofu',150],['mince',50],['negi',10,1]],s:[['みそ',.5],['しょうゆ',.5],['砂糖',.3],['鶏がらスープの素',.3],['片栗粉',.5],['ごま油',.5],['豆板醤',.3,1],['にんにく',.2,1]],st:['豆腐は2cm角に切る。片栗粉を同量の水で溶いておく。','ごま油でにんにく・豆板醤・ひき肉を炒め、水80ml（1人分）と調味料を入れる。','豆腐を入れて3分煮て、水溶き片栗粉でとろみをつける。']},
+ {t:'青菜のおひたし',m:10,g:'和',k:['さっぱり','ヘルシー'],tl:[['鍋','電子レンジ']],i:[['spinach',70]],s:[['しょうゆ',.5],['和風だし',.1,1],['ごま',.3,1]],st:['青菜を塩ゆで（またはラップでレンジ600W 1分半）して水にとる。','水気をしぼって4cmに切る。','しょうゆとだしをあえ、ごまをふる。']},
+ {t:'トマトと卵の炒め物',m:10,g:'中',k:['さっぱり','ヘルシー'],tl:[['フライパン']],i:[['tomato',100],['egg',60]],s:[['鶏がらスープの素',.3],['砂糖',.2],['塩',.1],['ごま油',.5]],st:['トマトはくし形に切る。卵は溶いて塩を少し入れる。','ごま油で卵を大きく炒めて取り出す。','トマトを炒め、砂糖・鶏がらスープの素を入れて卵を戻す。']},
+ {t:'きのこの和風パスタ',m:20,g:'和',k:['こってり'],tl:[['鍋'],['フライパン']],i:[['pasta',90],['mushroom',60],['bacon|sausage',20,1]],s:[['しょうゆ',1],['バター',1],['塩',.2],['こしょう',.1,1]],st:['パスタを表示時間どおりゆでる。','バターできのことベーコンを炒める。','パスタとゆで汁大さじ2を入れ、しょうゆを回しかけて塩こしょうで味をととのえる。']},
+ {t:'ポテトサラダ',m:25,g:'洋',k:['さっぱり'],tl:[['電子レンジ','鍋']],i:[['potato',100],['cucumber',20,1],['ham',10,1],['carrot',10,1]],s:[['マヨネーズ',3],['塩',.1],['こしょう',.1,1],['酢',.3,1]],st:['じゃがいもを切ってラップをし、600Wで5分（2人分なら8分）。熱いうちにつぶして酢をからめる。','きゅうりは薄切りにして塩もみし、水気をしぼる。','冷めたらマヨネーズとほかの具を入れて混ぜ、塩こしょうで味をととのえる。']},
+ {t:'豚汁',m:25,g:'和',k:['あったか','ヘルシー'],tl:[['鍋']],i:[['pork|porkbelly',40],['daikon',40,1],['carrot',20,1],['negi',10,1],['potato',40,1],['tofu',40,1]],s:[['みそ',2],['和風だし',.3],['ごま油',.3,1]],st:['野菜はいちょう切り、豚肉は一口大に切る。','ごま油で豚肉と野菜を炒め、水200ml（1人分）とだしを入れる。','10分煮て野菜がやわらかくなったら、火を止めてみそを溶く。']},
+ {t:'ピーマンの肉詰め',m:30,g:'洋',k:['がっつり'],tl:[['フライパン']],i:[['mince',70],['pepper',70],['onion',20,1],['egg',10,1]],s:[['ケチャップ',1],['ソース',1],['片栗粉',.5],['塩',.1],['こしょう',.1,1],['サラダ油',.5]],st:['ピーマンを縦半分に切り、内側に片栗粉をふる。','ひき肉・みじん切りの玉ねぎ・卵・塩こしょうをよく練り、ピーマンに詰める。','肉の面から焼き、ふたをして弱火で6分。ケチャップとソースを混ぜてかける。']},
+ {t:'白菜と豚バラのレンジ蒸し',m:15,g:'和',k:['さっぱり','あったか','ヘルシー'],tl:[['電子レンジ']],i:[['porkbelly|pork',70],['hakusai',150]],s:[['ポン酢',1.5],['酒',.5,1]],st:['白菜はざく切り、豚肉は5cmに切る。','耐熱皿に白菜と豚肉を重ね、酒をふってラップをする。','600Wで6分（2人分なら9分）。ポン酢をかける。']},
+ {t:'なすとひき肉のみそ炒め',m:15,g:'和',k:['こってり','ピリ辛'],tl:[['フライパン']],i:[['eggplant',80],['mince',50]],s:[['みそ',1],['砂糖',.5],['酒',.5,1],['サラダ油',1],['豆板醤',.2,1]],st:['なすは乱切りにする。みそ・砂糖・酒を混ぜておく。','油でなすを焼き色がつくまで炒め、ひき肉を加える。','合わせたみそと豆板醤を入れてからめる。']},
+ {t:'豚キムチ',m:10,g:'中',k:['ピリ辛','がっつり'],tl:[['フライパン']],i:[['pork|porkbelly',80],['kimchi',60],['onion|negi',30,1]],s:[['ごま油',.5],['しょうゆ',.2,1]],st:['豚肉と玉ねぎを食べやすく切る。','ごま油で豚肉を炒め、玉ねぎを加える。','キムチを入れてさっと炒め、しょうゆで味をととのえる。']},
+ {t:'焼きうどん',m:15,g:'和',k:['がっつり'],tl:[['フライパン']],i:[['udon',200],['pork|porkbelly',40],['cabbage',50],['carrot',10,1]],s:[['しょうゆ',1],['和風だし',.3,1],['サラダ油',.5]],st:['うどんは袋のままレンジで1分温めてほぐす。','油で豚肉と野菜を炒める。','うどんを入れ、しょうゆとだしで味をつける。']},
+ {t:'ソース焼きそば',m:15,g:'中',k:['こってり','がっつり'],tl:[['フライパン']],i:[['noodle',150],['pork|porkbelly',40],['cabbage',50],['moyashi',50,1]],s:[['ソース',3],['サラダ油',.5]],st:['豚肉とキャベツを切る。','油で豚肉と野菜を炒め、麺と水大さじ2を入れてほぐす。','ソースを入れて全体にからめる。']},
+ {t:'ブロッコリーと卵のサラダ',m:15,g:'洋',k:['ヘルシー','さっぱり'],tl:[['鍋','電子レンジ']],i:[['broccoli',60],['egg',50]],s:[['マヨネーズ',2],['塩',.1],['こしょう',.1,1]],st:['ゆで卵を作る（沸騰した湯で10分）。','ブロッコリーを小房に分け、ゆでる（またはレンジ600Wで2分）。','卵を切ってブロッコリーとマヨネーズであえ、塩こしょうする。']},
+ {t:'チーズトースト',m:10,g:'洋',k:['こってり'],tl:[['トースター','オーブン']],i:[['bread',60],['cheese',20],['ham',10,1],['tomato',30,1]],s:[['マヨネーズ',.5,1]],st:['食パンにマヨネーズを薄くぬる。','ハムやトマト、チーズをのせる。','トースターでチーズが溶けるまで4分焼く。']},
+ {t:'納豆卵かけごはん',m:5,g:'和',k:['がっつり'],tl:[],i:[['rice',150],['natto',45],['egg',50],['negi',5,1]],s:[['しょうゆ',.5]],st:['納豆をよく混ぜる。','ごはんに納豆と卵をのせ、ねぎを散らす。','しょうゆをかけていただく。']},
+ {t:'鶏の照り焼き',m:20,g:'和',k:['こってり','がっつり'],tl:[['フライパン']],i:[['chicken',120],['cabbage',40,1]],s:[['しょうゆ',1.5],['みりん',1.5],['酒',1,1],['砂糖',.5],['サラダ油',.3]],st:['鶏ももは厚いところを開き、皮目から中火で焼く（5分）。','裏返してふたをし、弱火で5分焼く。余分な脂をふく。','調味料を入れて、とろりとするまでからめる。']},
+ {t:'クリームシチュー',m:40,g:'洋',k:['あったか'],tl:[['鍋']],i:[['chicken|breast|sausage',60],['potato',60],['onion',50],['carrot',30],['milk',150],['broccoli',30,1]],s:[['バター',1],['小麦粉',2],['コンソメ',.5],['塩',.1],['こしょう',.1,1]],st:['具を一口大に切り、バターで炒める。小麦粉をふって粉っぽさがなくなるまで炒める。','水150ml（1人分）とコンソメを入れて15分煮る。','牛乳を入れて弱火で温め、とろみがついたら塩こしょうで味をととのえる。']},
+ {t:'キャベツのコンソメスープ',m:15,g:'洋',k:['あったか','ヘルシー'],tl:[['鍋']],i:[['cabbage',60],['bacon|sausage|ham',15],['onion',20,1]],s:[['コンソメ',.6],['塩',.1],['こしょう',.1,1]],st:['キャベツはざく切り、ベーコンは1cm幅に切る。','鍋に水200ml（1人分）とコンソメ、具を入れて8分煮る。','塩こしょうで味をととのえる。']},
+ {t:'冷ややっこ',m:5,g:'和',k:['さっぱり','ヘルシー'],tl:[],i:[['tofu',150],['negi',5,1]],s:[['しょうゆ',.5],['しょうが',.2,1]],st:['豆腐の水気をきって器に盛る。','ねぎとしょうがをのせる。','しょうゆをかける。']},
+ {t:'きゅうりの塩もみ ごま油あえ',m:5,g:'中',k:['さっぱり','ヘルシー'],tl:[['包丁・まな板']],i:[['cucumber',80]],s:[['塩',.2],['ごま油',.3,1],['ごま',.2,1]],st:['きゅうりを薄切りにする。','塩をまぶして5分おき、水気をしぼる。','ごま油とごまであえる。']},
+ {t:'だし巻き卵',m:10,g:'和',k:['ヘルシー'],tl:[['フライパン']],i:[['egg',75],['negi',5,1]],s:[['砂糖',.5],['しょうゆ',.2],['和風だし',.1,1],['サラダ油',.3]],st:['卵に水大さじ1、砂糖、しょうゆ、だしを入れて混ぜる。','油をなじませたフライパンに3回に分けて流し、奥から手前に巻く。','形をととのえて切る。']},
+ {t:'厚揚げとねぎの甘辛焼き',m:15,g:'和',k:['こってり'],tl:[['フライパン']],i:[['atsuage|tofu',120],['negi',20,1]],s:[['しょうゆ',1],['みりん',1],['砂糖',.3,1],['サラダ油',.3]],st:['厚揚げを一口大に切る。','油で表面をカリッと焼き、ねぎも焼く。','しょうゆとみりんを入れてからめる。']},
+];
+
+/* ===== 保存 ===== */
+const KEY='reizouko-gohan:v1';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fresh=()=>({v:1,setup:false,foods:[],sea:[...SEA_DEFAULT],seaCustom:[],tools:[...TOOL_DEFAULT],toolCustom:[],hist:[],pref:{n:2,time:30,mood:'おまかせ',genre:'こだわらない',strict:true,ai:true}});
+let S=fresh();
+try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.v===1)S={...fresh(),...v,pref:{...fresh().pref,...(v.pref||{})}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),2000)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const daysAgo=iso=>Math.max(0,Math.round((new Date(today())-new Date(iso))/864e5));
+
+/* ===== 食材名 → 栄養表のどれか ===== */
+const ALIAS=Object.entries(F).flatMap(([k,f])=>f.a.map(a=>[a,k])).sort((x,y)=>y[0].length-x[0].length);
+const keyOf=name=>{const s=String(name);for(const [a,k] of ALIAS)if(s.includes(a))return k;return null};
+const haveKeys=()=>new Set(S.foods.map(f=>keyOf(f.name)).filter(Boolean));
+const seaSet=()=>new Set([...S.sea,...S.seaCustom]);
+const toolSet=()=>new Set([...S.tools,...S.toolCustom]);
+const seaKey=name=>{const s=String(name);if(SEA[s])return s;const alias={'醤油':'しょうゆ','味噌':'みそ','油':'サラダ油','胡椒':'こしょう','味醂':'みりん','料理酒':'酒','だし':'和風だし','ほんだし':'和風だし','鶏がら':'鶏がらスープの素','ウスターソース':'ソース','中濃ソース':'ソース','とんかつソース':'ソース','マヨ':'マヨネーズ','ニンニク':'にんにく','生姜':'しょうが','ショウガ':'しょうが','オリーブオイル':'サラダ油','白ごま':'ごま','いりごま':'ごま','片栗':'片栗粉','薄力粉':'小麦粉','塩こしょう':'塩'};
+  for(const [a,k] of Object.entries(alias))if(s.includes(a))return k;
+  for(const k of Object.keys(SEA).sort((a,b)=>b.length-a.length))if(s.includes(k))return k;return null};
+
+/* ===== 分量の書き方 ===== */
+const frac=r=>{if(r>=1)return String(Math.round(r*2)/2).replace('.5','と1/2');const c=[[1/8,'1/8'],[1/6,'1/6'],[1/4,'1/4'],[1/3,'1/3'],[1/2,'1/2'],[2/3,'2/3'],[3/4,'3/4']];let b=c[0];for(const x of c)if(Math.abs(x[0]-r)<Math.abs(b[0]-r))b=x;return b[1]};
+const gText=(key,g)=>{const f=F[key];const gg=Math.round(g/5)*5||Math.round(g);if(key==='milk')return gg+'ml';const u=f&&f.u;return gg+'g'+(u&&g/u[1]>=.1?'（約'+frac(g/u[1])+u[0]+'）':'')};
+const tspText=(name,t)=>{if(name==='塩'||name==='こしょう'){if(t<=.35)return '少々'}
+  if(t<.15)return '少々';const big=Math.floor(t/3+1e-9);let rem=Math.round((t-big*3)*2)/2;if(rem>=3){rem=0}
+  const r=rem?('小さじ'+frac(rem)):'';return big?('大さじ'+big+(rem?'と'+r:'')):r||'少々'};
+/* 「大さじ1と1/2」「小さじ1/2」「少々」→ 小さじの数 */
+const parseAmt=s=>{s=String(s||'');if(/少々|ひとつまみ|少し/.test(s))return .1;if(/適量|適宜/.test(s))return .2;
+  const num=x=>{if(!x)return 0;const m=x.match(/(\d+(?:\.\d+)?)(?:と(\d+)\/(\d+))?|(\d+)\/(\d+)/);if(!m)return 0;if(m[4])return m[4]/m[5];return +m[1]+(m[2]?m[2]/m[3]:0)};
+  let t=0;const b=s.match(/大さじ\s*([\d./と]+)/),k=s.match(/小さじ\s*([\d./と]+)/);if(b)t+=num(b[1])*3;if(k)t+=num(k[1]);
+  if(!b&&!k){const ml=s.match(/(\d+(?:\.\d+)?)\s*ml/);if(ml)t=ml[1]/5;const g=s.match(/(\d+(?:\.\d+)?)\s*g/);if(g)t=+g[1]/5}return t};
+
+/* ===== 栄養計算（1人分） ===== */
+const addV=(acc,v,mul)=>{for(let i=0;i<5;i++)acc[i]+=v[i]*mul};
+const nutLocal=(r,n)=>{/* r: {ing:[{key,g}], sea:[{name,t}]} 合計量, n人 */
+  const a=[0,0,0,0,0];let ai=0;
+  for(const x of r.ing){if(x.key&&F[x.key])addV(a,F[x.key].v,x.g/100);else if(x.est){addV(a,[x.est.kcal,x.est.p,x.est.f,x.est.c,x.est.salt],1);ai++}}
+  for(const x of r.sea){const k=seaKey(x.name);if(k){const s=SEA[k];a[0]+=s[1]*x.t;a[1]+=s[2]*x.t;a[2]+=s[3]*x.t;a[3]+=s[4]*x.t;a[4]+=s[5]*x.t}}
+  return {v:a.map(x=>x/n),ai};
+};
+
+/* ===== アプリ内レシピから選ぶ ===== */
+const pickKey=(expr,have)=>expr.split('|').find(k=>have.has(k))||null;
+const localSuggest=(shift=0)=>{
+  const P=S.pref,have=haveKeys(),sea=seaSet(),tools=toolSet();
+  const ageOf=k=>{let m=0;for(const f of S.foods)if(keyOf(f.name)===k)m=Math.max(m,daysAgo(f.added));return m};
+  const out=[];
+  for(const r of R){
+    if(P.time<60&&r.m>P.time)continue;
+    if(P.genre!=='こだわらない'&&r.g!==P.genre)continue;
+    let miss=[],score=100,uses=[];
+    for(const [e,g,opt] of r.i){const k=pickKey(e,have);if(k){uses.push(k);score+=Math.min(6,ageOf(k))}else if(!opt)miss.push(F[e.split('|')[0]].n)}
+    for(const [nm,,opt] of r.s)if(!opt&&!sea.has(nm))miss.push(nm);
+    for(const grp of r.tl)if(!grp.some(t=>tools.has(t)))miss.push(grp.join('か'));
+    if(P.strict&&miss.length)continue;
+    if(miss.length>2)continue;
+    score-=miss.length*30;
+    if(P.mood!=='おまかせ')score+=r.k.includes(P.mood)?25:-20;
+    score+=uses.length*2;
+    out.push({r,score,miss});
+  }
+  out.sort((a,b)=>b.score-a.score);
+  if(!out.length)return [];
+  const start=(shift*3)%Math.max(1,out.length);
+  const pick=[];for(let i=0;i<Math.min(3,out.length);i++)pick.push(out[(start+i)%out.length]);
+  const n=P.n;
+  return pick.map(({r,miss})=>{
+    const ing=[],sea=[];
+    for(const [e,g,opt] of r.i){const k=pickKey(e,have);if(!k&&opt)continue;const key=k||e.split('|')[0];ing.push({name:F[key].n,key,g:g*n,amount:gText(key,g*n),missing:!k})}
+    for(const [nm,t,opt] of r.s){if(opt&&!seaSet().has(nm))continue;sea.push({name:nm,t:t*n,amount:tspText(nm,t*n),missing:!seaSet().has(nm)})}
+    return {title:r.t,minutes:r.m,genre:r.g,tags:r.k,ing,sea,tools:r.tl.map(g=>g.find(t=>toolSet().has(t))||g[0]),steps:r.st,missing:miss,src:'app'};
+  });
+};
+
+/* ===== AI（claude.ai で開いたときだけ） ===== */
+const sampleP=window.claude?.use?window.claude.use('sample').catch(()=>null):Promise.resolve(null);
+let sample=null,imgOk=false;
+sampleP.then(async s=>{sample=s;if(!s)return applyAi();try{const l=await s.limits();imgOk=!!l?.images;if(imgOk){for(const id of ['phFood','phReceipt','phSea','phTool'])$(id).accept=l.images.mediaTypes.join(',')}}catch(e){}applyAi()});
+function applyAi(){
+  document.querySelectorAll('.ai-only').forEach(el=>el.hidden=!(sample&&imgOk));
+  document.querySelectorAll('.no-ai').forEach(el=>el.hidden=!!(sample&&imgOk));
+  $('aiWrap').hidden=!sample;
+}
+const aiErr=e=>{const c=e&&e.code;return c==='not_granted'?'AIの利用が許可されていません':c==='rate_limited'?'いまは混み合っています。少し待ってからもう一度':c==='images_unavailable'||c==='image_rejected'?'この写真は読み込めませんでした':c==='invalid_json'?'うまく読み取れませんでした。もう一度お試しください':'AIにつながりませんでした'};
+const num0=v=>Number.isFinite(+v)?+v:0;
+
+async function aiSuggest(){
+  const P=S.pref;
+  const foods=[...S.foods].sort((a,b)=>a.added.localeCompare(b.added)).map(f=>f.name+(daysAgo(f.added)>=4?'（'+daysAgo(f.added)+'日前から）':''));
+  const prompt=`あなたは家庭料理の先生です。次の条件で、家庭で作れるレシピを3つ考えてください。
+- 人数：${P.n}人分
+- 調理時間：${P.time>=60?'60分以上でもよい':P.time+'分以内'}
+- 気分：${P.mood}　ジャンル：${P.genre}
+- 冷蔵庫の食材（古い順）：${foods.join('、')||'なし'}
+- 使える調味料：${[...seaSet()].join('、')||'なし'}
+- 使える調理器具：${[...toolSet()].join('、')||'なし'}
+${P.strict?'- 食材・調味料・器具は上の一覧にあるものだけを使う（買い足しなし）。水は使ってよい。':'- 足りないものは1レシピにつき2つまで買い足してよい。そのときは missing に名前を入れる。'}
+- 3つは主な食材や調理法が重ならないようにする。古い食材を優先して使う。
+- 分量は${P.n}人分の合計で、家庭でわかる書き方（g、個、大さじ・小さじ）にする。
+JSONだけで答えてください。形：
+{"recipes":[{"title":"料理名","minutes":15,"genre":"和","point":"30字以内の特徴","ingredients":[{"name":"豚こま","amount":"160g","grams":160,"kcal":350,"protein":28,"fat":26,"carbs":0,"salt":0.2}],"seasonings":[{"name":"しょうゆ","amount":"大さじ1"}],"tools":["フライパン"],"missing":[],"steps":["手順1","手順2"]}]}
+ingredients の grams はグラムの推定、kcal〜salt はその分量の合計の推定値。調味料は seasonings に入れ、ingredients には入れない。`;
+  const res=await sample.json(prompt,{modelTier:'default',cache:false});
+  const list=Array.isArray(res?.recipes)?res.recipes:[];
+  const have=haveKeys();
+  return list.slice(0,3).filter(r=>r&&typeof r.title==='string').map(r=>{
+    const ing=(Array.isArray(r.ingredients)?r.ingredients:[]).filter(x=>x&&x.name).map(x=>{const key=keyOf(x.name);const g=num0(x.grams);
+      return {name:String(x.name),key:key&&g>0?key:null,g,amount:String(x.amount||(g?g+'g':'')),missing:(Array.isArray(r.missing)?r.missing:[]).some(m=>String(m).includes(String(x.name))),est:{kcal:num0(x.kcal),p:num0(x.protein),f:num0(x.fat),c:num0(x.carbs),salt:num0(x.salt)}}});
+    const sea=(Array.isArray(r.seasonings)?r.seasonings:[]).filter(x=>x&&x.name).map(x=>({name:String(x.name),t:parseAmt(x.amount),amount:String(x.amount||''),missing:!P.strict&&(Array.isArray(r.missing)?r.missing:[]).some(m=>String(m).includes(String(x.name)))}));
+    return {title:r.title,minutes:num0(r.minutes)||'',genre:String(r.genre||''),tags:[],point:String(r.point||''),ing,sea,tools:(Array.isArray(r.tools)?r.tools:[]).map(String),steps:(Array.isArray(r.steps)?r.steps:[]).map(String),missing:(Array.isArray(r.missing)?r.missing:[]).map(String),src:'ai'};
+  });
+}
+
+/* ===== つくる画面 ===== */
+const TIMES=[10,15,20,30,45,60],MOODS=['おまかせ','さっぱり','こってり','がっつり','ヘルシー','あったか','ピリ辛'],GENRES=['こだわらない','和','洋','中'];
+const chipRow=(el,items,cur,fmt)=>{el.innerHTML=items.map(v=>`<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${String(v)===String(cur)}">${esc(fmt?fmt(v):v)}</button>`).join('')};
+const renderCond=()=>{const P=S.pref;$('nOut').textContent=P.n+'人';
+  chipRow($('timeChips'),TIMES,P.time,v=>v>=60?'60分〜':v+'分');chipRow($('moodChips'),MOODS,P.mood);chipRow($('genreChips'),GENRES,P.genre);
+  $('strict').checked=P.strict;$('useAi').checked=P.ai};
+$('nMinus').onclick=()=>{S.pref.n=Math.max(1,S.pref.n-1);save();renderCond()};
+$('nPlus').onclick=()=>{S.pref.n=Math.min(8,S.pref.n+1);save();renderCond()};
+$('timeChips').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.pref.time=+b.dataset.v;save();renderCond()};
+$('moodChips').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.pref.mood=b.dataset.v;save();renderCond()};
+$('genreChips').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.pref.genre=b.dataset.v;save();renderCond()};
+$('strict').onchange=e=>{S.pref.strict=e.target.checked;save()};
+$('useAi').onchange=e=>{S.pref.ai=e.target.checked;save()};
+
+let shown=[],shift=0;
+const card=(r,i)=>{
+  const n=S.pref.n;const nut=nutLocal(r,n);const [k,p,f,c,salt]=nut.v;
+  const pk=p*4,fk=f*9,ck=c*4,tot=Math.max(1,pk+fk+ck);
+  const missTag=r.missing&&r.missing.length?`<span class="tag miss">買い足し ${esc(r.missing.join('・'))}</span>`:'';
+  const usesFridge=r.ing.filter(x=>!x.missing);
+  return `<article class="rc">
+   <div class="top"><h3>${esc(r.title)}</h3><div class="tags">${r.minutes?`<span class="tag time">${esc(r.minutes)}分</span>`:''}${r.genre?`<span class="tag">${esc(r.genre)}</span>`:''}${(r.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${missTag}</div></div>
+   ${r.point?`<p class="point">${esc(r.point)}</p>`:''}
+   <div class="two">
+    <div><div class="lbl">材料（${n}人分）</div><ul class="ing">${r.ing.map(x=>`<li class="${x.missing?'miss':''}"><span>${esc(x.name)}</span><span>${esc(x.amount)}</span></li>`).join('')}${r.sea.map(x=>`<li class="${x.missing?'miss':''}"><span>${esc(x.name)}</span><span>${esc(x.amount)}</span></li>`).join('')}</ul>
+     ${r.tools&&r.tools.length?`<p class="note" style="margin-top:6px">使う道具：${esc(r.tools.join('、'))}</p>`:''}</div>
+    <div class="nut"><span class="kcal">${Math.round(k)}<small>kcal</small></span><span class="note">1人分のカロリー${r.ing.some(x=>x.key==='rice')?'（ごはん込み）':'（ごはんは別）'}</span>
+     <div class="pfc" style="grid-column:1/-1"><div><b>${p.toFixed(1)}g</b>たんぱく質</div><div><b>${f.toFixed(1)}g</b>脂質</div><div><b>${c.toFixed(1)}g</b>炭水化物</div><div><b>${salt.toFixed(1)}g</b>食塩</div></div>
+     <div class="bar" aria-hidden="true"><i class="p" style="width:${pk/tot*100}%"></i><i class="f" style="width:${fk/tot*100}%"></i><i class="c" style="width:${ck/tot*100}%"></i></div>
+     <p class="nutnote">日本食品標準成分表をもとにした目安です${nut.ai?`（${nut.ai}品目はAIの推定）`:''}。緑＝たんぱく質・黄＝脂質・灰＝炭水化物のカロリーの割合。</p></div>
+   </div>
+   <div><div class="lbl">作り方</div><ol class="how">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>
+   <div class="row"><button type="button" class="btn main" data-made="${i}">これを作った</button></div>
+   <div class="used" id="used-${i}" hidden>
+     <div class="lbl">使い切った食材に印をつけると、冷蔵庫から外します</div>
+     <div class="chips">${S.foods.filter(fd=>usesFridge.some(x=>(x.key&&keyOf(fd.name)===x.key)||fd.name.includes(x.name)||x.name.includes(fd.name))).map(fd=>`<button type="button" class="chip" data-use="${esc(fd.id)}" aria-pressed="false">${esc(fd.name)}</button>`).join('')||'<span class="note">冷蔵庫の食材は使っていません。</span>'}</div>
+     <div class="row"><button type="button" class="btn" data-done="${i}">決定</button></div>
+   </div>
+  </article>`;
+};
+const showRecipes=list=>{shown=list;$('recipes').innerHTML=list.length?list.map(card).join('')+`<button type="button" class="btn ghost" id="more">別の案を出す</button>`:'';
+  if($('more'))$('more').onclick=()=>{shift++;go(true)}};
+async function go(isMore){
+  if(!S.foods.length){$('status').textContent='先に「冷蔵庫」に食材を登録してください。';return}
+  const btn=$('go');btn.disabled=true;$('status').textContent='';
+  if(!isMore)shift=0;
+  let list=[];
+  if(sample&&S.pref.ai){
+    $('status').textContent='AIがレシピを考えています（20〜40秒ほど）…';
+    try{list=await aiSuggest();$('status').textContent=list.length?'AIが考えたレシピです。':'うまく考えられませんでした。条件を変えてお試しください。'}
+    catch(e){list=localSuggest(shift);$('status').textContent=aiErr(e)+'。代わりにアプリ内のレシピから選びました。'}
+  }else{
+    list=localSuggest(shift);
+    $('status').textContent=list.length?`アプリに入っている${R.length}品から、条件に合うものを選びました。`:(S.pref.strict?'家にあるものだけで作れるレシピが見つかりません。「買い足しなし」を外すか、時間や気分を変えてみてください。':'条件に合うレシピが見つかりません。時間や気分を変えてみてください。');
+  }
+  showRecipes(list);btn.disabled=false;
+  if(list.length&&!isMore)$('recipes').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+$('go').onclick=()=>go(false);
+$('recipes').addEventListener('click',e=>{
+  const m=e.target.closest('[data-made]');if(m){$('used-'+m.dataset.made).hidden=false;m.disabled=true;return}
+  const u=e.target.closest('[data-use]');if(u){u.setAttribute('aria-pressed',u.getAttribute('aria-pressed')==='true'?'false':'true');return}
+  const d=e.target.closest('[data-done]');if(d){const i=+d.dataset.done,r=shown[i];const box=$('used-'+i);
+    const ids=[...box.querySelectorAll('[data-use][aria-pressed="true"]')].map(b=>b.dataset.use);
+    S.foods=S.foods.filter(f=>!ids.includes(f.id));
+    const k=Math.round(nutLocal(r,S.pref.n).v[0]);
+    S.hist.unshift({at:today(),title:String(r.title),n:S.pref.n,kcal:k});S.hist=S.hist.slice(0,300);save();
+    box.innerHTML='<p class="note">きろくに残しました'+(ids.length?'。'+ids.length+'品を冷蔵庫から外しました':'')+'。</p>';renderAll(false)}
+});
+
+/* ===== 冷蔵庫 ===== */
+const addFoods=names=>{let n=0;for(let nm of names){nm=String(nm).trim().slice(0,30);if(!nm)continue;if(S.foods.some(f=>f.name===nm))continue;S.foods.push({id:uid(),name:nm,added:today()});n++}save();renderAll(false);return n};
+const splitNames=s=>String(s).split(/[、,，\n・\/／]+|\s{2,}/).map(x=>x.trim()).filter(Boolean);
+$('foodForm').onsubmit=e=>{e.preventDefault();const n=addFoods(splitNames($('foodIn').value));$('foodIn').value='';if(n)toast(n+'品を追加しました')};
+$('commonChips').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const nm=b.dataset.v;const i=S.foods.findIndex(f=>f.name===nm);if(i>=0){S.foods.splice(i,1);save();renderAll(false)}else addFoods([nm])};
+$('foodList').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const f=S.foods.find(x=>x.id===b.dataset.del);S.foods=S.foods.filter(x=>x.id!==b.dataset.del);save();renderAll(false);if(f)toast(f.name+' を外しました')};
+const renderFoods=()=>{
+  const list=[...S.foods].sort((a,b)=>a.added.localeCompare(b.added));
+  $('foodList').innerHTML=list.length?list.map(f=>{const d=daysAgo(f.added);return `<li><span class="nm">${esc(f.name)}</span><span class="age ${d>=4?'old':''}">${d?d+'日前':'きょう'}</span><button type="button" data-del="${esc(f.id)}" aria-label="${esc(f.name)}を外す">✕</button></li>`}).join(''):'<li class="empty">まだ何も入っていません。上の入力欄か、よく使う食材のボタンから追加します。</li>';
+  $('foodCount').textContent=S.foods.length+'品';
+  const names=new Set(S.foods.map(f=>f.name));
+  $('commonChips').innerHTML=COMMON.map(v=>`<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${names.has(v)}">${esc(v)}</button>`).join('');
+};
+
+/* ===== 調味料・道具 ===== */
+const togg=(arr,v)=>{const i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v)};
+const renderSea=()=>{
+  const on=new Set(S.sea);
+  const row=(el,items)=>{el.innerHTML=items.map(v=>`<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${on.has(v)}">${esc(v)}</button>`).join('')};
+  row($('seaBasic'),SEA_BASIC);row($('seaMore'),SEA_MORE);
+  $('seaCustomWrap').hidden=!S.seaCustom.length;
+  $('seaCustom').innerHTML=S.seaCustom.map(v=>`<button type="button" class="chip" data-x="${esc(v)}" aria-pressed="true" aria-label="${esc(v)}（押すと外す）">${esc(v)}</button>`).join('');
+  const t=new Set(S.tools);
+  $('toolChips').innerHTML=TOOLS.map(v=>`<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${t.has(v)}">${esc(v)}</button>`).join('');
+  $('toolCustomWrap').hidden=!S.toolCustom.length;
+  $('toolCustom').innerHTML=S.toolCustom.map(v=>`<button type="button" class="chip" data-x="${esc(v)}" aria-pressed="true" aria-label="${esc(v)}（押すと外す）">${esc(v)}</button>`).join('');
+};
+for(const id of ['seaBasic','seaMore'])$(id).onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;togg(S.sea,b.dataset.v);save();renderAll(false)};
+$('seaCustom').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;S.seaCustom=S.seaCustom.filter(v=>v!==b.dataset.x);save();renderAll(false)};
+$('toolChips').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;togg(S.tools,b.dataset.v);save();renderAll(false)};
+$('toolCustom').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;S.toolCustom=S.toolCustom.filter(v=>v!==b.dataset.x);save();renderAll(false)};
+const addSea=names=>{let n=0;for(let nm of names){nm=String(nm).trim().slice(0,20);if(!nm)continue;
+  const pre=[...SEA_BASIC,...SEA_MORE].find(p=>p===nm)||(()=>{const k=seaKey(nm);return k&&[...SEA_BASIC,...SEA_MORE].includes(k)&&(k===nm||nm.length<=k.length+4)?k:null})();
+  if(pre){if(!S.sea.includes(pre)){S.sea.push(pre);n++}}else if(!S.seaCustom.includes(nm)){S.seaCustom.push(nm);n++}}save();renderAll(false);return n};
+const addTools=names=>{let n=0;for(let nm of names){nm=String(nm).trim().slice(0,20);if(!nm)continue;
+  const pre=TOOLS.find(t=>t===nm||t.split('・').some(p=>nm.includes(p)));
+  if(pre){if(!S.tools.includes(pre)){S.tools.push(pre);n++}}else if(!S.toolCustom.includes(nm)){S.toolCustom.push(nm);n++}}save();renderAll(false);return n};
+$('seaForm').onsubmit=e=>{e.preventDefault();const n=addSea(splitNames($('seaIn').value));$('seaIn').value='';if(n)toast(n+'個を追加しました')};
+$('toolForm').onsubmit=e=>{e.preventDefault();const n=addTools(splitNames($('toolIn').value));$('toolIn').value='';if(n)toast(n+'個を追加しました')};
+
+/* ===== 写真から追加（AI） ===== */
+const shrink=file=>new Promise((res,rej)=>{const url=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>b?res(b):rej(),'image/jpeg',.85)};im.onerror=()=>{URL.revokeObjectURL(url);res(file)};im.src=url});
+const PROMPTS={
+  food:'写真に写っている食材（冷蔵庫の中・食卓・買い物袋など）を一覧にしてください。料理名ではなく素材名を、家庭でふつうに呼ぶ短い名前にします（例：豚こま、卵、キャベツ、牛乳、しめじ）。調味料と飲み物は入れない。はっきり見えないもの・自信のないものは入れない。JSONだけで答える：{"items":["卵","キャベツ"]}',
+  receipt:'これはスーパーなどのレシートの写真です。食べ物の品目だけを、家庭でふつうに呼ぶ短い名前にして一覧にしてください（例：「国産豚こま切れ 220g」→「豚こま」、「キッコーマン特選丸大豆」→「しょうゆ」）。日用品・袋・割引・小計・合計・ポイントなどは入れない。商品名やお店の名前は書かない。食材は foods、調味料は seasonings に分ける。JSONだけで答える：{"foods":["豚こま","キャベツ"],"seasonings":["しょうゆ"]}',
+  sea:'写真に写っている調味料を、一般的な短い名前で一覧にしてください（例：しょうゆ、みりん、ごま油、鶏がらスープの素）。商品名やメーカー名は書かない。自信のないものは入れない。JSONだけで答える：{"items":["しょうゆ","みりん"]}',
+  tool:'写真に写っている調理器具・キッチン家電を、一般的な短い名前で一覧にしてください（例：フライパン、鍋、電子レンジ、トースター、炊飯器）。商品名やメーカー名は書かない。JSONだけで答える：{"items":["フライパン"]}'
+};
+let pending=null;
+async function fromPhoto(kind,input){
+  const f=input.files&&input.files[0];input.value='';if(!f||!sample)return;
+  toast('写真を読み取っています…');
+  try{
+    const blob=await shrink(f);
+    const r=await sample.json(PROMPTS[kind],{images:[blob],modelTier:'default',cache:false});
+    const strs=a=>(Array.isArray(a)?a:[]).map(x=>String(x).trim().slice(0,30)).filter(Boolean);
+    let items=[];
+    if(kind==='receipt'){items=[...strs(r?.foods).map(n=>({n,k:'food'})),...strs(r?.seasonings).map(n=>({n,k:'sea'}))]}
+    else items=strs(r?.items).map(n=>({n,k:kind}));
+    if(!items.length)return toast('見つかりませんでした。もう少し近くで撮ってみてください');
+    openSheet(items,kind==='receipt'?'レシートから見つけたもの':'写真から見つけたもの');
+  }catch(e){toast(aiErr(e))}
+}
+const KLABEL={food:'食材',sea:'調味料',tool:'道具'};
+function openSheet(items,title){
+  pending=items;$('sheetTitle').textContent=title;
+  $('pickList').innerHTML=items.map((x,i)=>`<li><input type="checkbox" id="pk${i}" checked aria-label="追加する"><input type="text" id="pn${i}" value="${esc(x.n)}" aria-label="${KLABEL[x.k]}の名前"></li>`).join('')+(items.some(x=>x.k==='sea')&&items.some(x=>x.k==='food')?'<li class="note" style="display:block">食材は冷蔵庫に、調味料は調味料に入ります。</li>':'');
+  $('sheet').hidden=false;$('pickOk').focus();
+}
+const closeSheet=()=>{$('sheet').hidden=true;pending=null};
+$('pickNo').onclick=closeSheet;
+$('sheet').addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+$('pickOk').onclick=()=>{if(!pending)return;const g={food:[],sea:[],tool:[]};
+  pending.forEach((x,i)=>{if($('pk'+i).checked)g[x.k].push($('pn'+i).value)});
+  const n=addFoods(g.food)+addSea(g.sea)+addTools(g.tool);closeSheet();toast(n?n+'個を追加しました':'追加するものはありませんでした')};
+$('phFood').onchange=e=>fromPhoto('food',e.target);
+$('phReceipt').onchange=e=>fromPhoto('receipt',e.target);
+$('phSea').onchange=e=>fromPhoto('sea',e.target);
+$('phTool').onchange=e=>fromPhoto('tool',e.target);
+
+/* ===== きろく・書き出し ===== */
+const renderLog=()=>{
+  $('histList').innerHTML=S.hist.length?S.hist.slice(0,60).map(h=>{const [,m,d]=h.at.split('-');return `<li><span class="d">${+m}/${+d}</span><span>${esc(h.title)}（${esc(h.n)}人分）</span><span class="k">${esc(h.kcal)}kcal</span></li>`}).join(''):'<li class="empty" style="display:block">まだありません。レシピの「これを作った」を押すと残ります。</li>';
+};
+const dlP=window.claude?.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+$('exp').onclick=async()=>{
+  const body=JSON.stringify({app:'reizouko-gohan',v:1,at:new Date().toISOString(),data:S});const name='reizouko-gohan-'+today()+'.json';
+  const dl=window.claude?.use?await dlP:null;
+  if(dl){try{await dl.save({filename:name,data:body});toast('書き出しました')}catch(e){toast(e&&e.code==='declined'?'書き出しをやめました':'ここでは書き出せません')}return}
+  const url=URL.createObjectURL(new Blob([body],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('書き出しました');
+};
+$('imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!d||d.app!=='reizouko-gohan'||!d.data)throw 0;const v=d.data;
+    const strs=a=>(Array.isArray(a)?a:[]).filter(x=>typeof x==='string').map(x=>x.slice(0,30));
+    S={...fresh(),setup:true,
+      foods:(Array.isArray(v.foods)?v.foods:[]).filter(x=>x&&typeof x.name==='string').map(x=>({id:String(x.id||uid()),name:x.name.slice(0,30),added:/^\d{4}-\d{2}-\d{2}$/.test(x.added)?x.added:today()})),
+      sea:strs(v.sea),seaCustom:strs(v.seaCustom),tools:strs(v.tools),toolCustom:strs(v.toolCustom),
+      hist:(Array.isArray(v.hist)?v.hist:[]).filter(h=>h&&typeof h.title==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(h.at)).map(h=>({at:h.at,title:h.title.slice(0,60),n:num0(h.n)||1,kcal:Math.round(num0(h.kcal))})),
+      pref:{...fresh().pref,...(v.pref&&typeof v.pref==='object'?{n:Math.min(8,Math.max(1,num0(v.pref.n)||2)),time:TIMES.includes(+v.pref.time)?+v.pref.time:30,mood:MOODS.includes(v.pref.mood)?v.pref.mood:'おまかせ',genre:GENRES.includes(v.pref.genre)?v.pref.genre:'こだわらない',strict:v.pref.strict!==false,ai:v.pref.ai!==false}:{})}};
+    save();renderAll(true);toast('読み込みました')}catch(err){toast('このファイルは読み込めません')}};
+let wipeArm=false;
+$('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').textContent='もう一度押すと全部消えます';setTimeout(()=>{wipeArm=false;$('wipe').textContent='はじめからやり直す'},3000);return}
+  S=fresh();save();wipeArm=false;$('wipe').textContent='はじめからやり直す';shown=[];$('recipes').innerHTML='';$('status').textContent='';renderAll(true);toast('はじめからにしました')};
+
+/* ===== 画面の切りかえ・はじめの登録 ===== */
+let tab='make',step='foods';
+const show=t=>{tab=t;for(const p of ['make','foods','sea','log'])$('p-'+p).hidden=p!==t;
+  document.querySelectorAll('#tabs [data-t]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===t)))};
+$('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)show(b.dataset.t)};
+const setStep=s=>{step=s;document.querySelectorAll('#steps [data-s]').forEach(x=>x.classList.toggle('on',x.dataset.s===s));
+  if(s==='foods'){show('foods')}else{show('sea')}
+  $('next1').hidden=s!=='foods';$('next2').hidden=s!=='sea';$('next3').hidden=s!=='tools';
+  $('seaBox').hidden=s==='tools';$('toolBox').hidden=s==='sea';
+  window.scrollTo(0,0)};
+$('next1').onclick=()=>setStep('sea');
+$('next2').onclick=()=>setStep('tools');
+$('next3').onclick=()=>{S.setup=true;save();renderAll(true);show('make');toast('登録しました。人数と時間と気分を選んでください')};
+function renderAll(full){
+  $('counts').textContent=`食材 ${S.foods.length}・調味料 ${S.sea.length+S.seaCustom.length}・道具 ${S.tools.length+S.toolCustom.length}`;
+  renderFoods();renderSea();renderLog();
+  if(full){
+    renderCond();
+    const setup=!S.setup;
+    $('steps').hidden=!setup;$('tabs').hidden=setup;
+    if(setup)setStep('foods');else{$('next1').hidden=$('next2').hidden=$('next3').hidden=true;$('seaBox').hidden=$('toolBox').hidden=false;show(tab)}
+  }
+}
+applyAi();
+renderAll(true);
+}
+</script>
