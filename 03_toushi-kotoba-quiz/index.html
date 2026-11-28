@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>投資ことばクイズ</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffd84a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ことばクイズ">
+<!-- /PWA -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 放課後に友だちと出し合う、気楽な単語テスト
+   IDEA: リングでとじた単語カード — 1枚めくるごとに1問
+   PICTURE: 画面の真ん中に大きな単語カード、下に4つの答えボタン
+   COLOUR and TYPE: 白い紙・墨色・蛍光ペンの黄 #ffd84a・正解の青 / M PLUS Rounded 1c
+   LAYOUT: 上に進み具合、中央にカード、答え、解説。最後に結果と苦手な言葉 */
+:root{color-scheme:light dark;--bg:light-dark(#f5f3ee,#16181d);--card:light-dark(#fff,#20232a);--ink:light-dark(#1f2430,#eeece6);--sub:light-dark(#5f6470,#a6a9b0);--line:light-dark(#dedad0,#343843);--hi:#ffd84a;--hiInk:#1f2430;--ok:light-dark(#1c64c4,#7fb2f5);--ng:light-dark(#c0392b,#f08a7e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(24px,4vw,32px);line-height:1.1;font-weight:800}
+h1 mark{background:linear-gradient(transparent 55%,var(--hi) 55%);color:inherit;padding:0 2px}
+.prog{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--sub);white-space:nowrap}
+.dots{display:flex;gap:4px}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dots i.ok{background:var(--ok)}.dots i.ng{background:var(--ng)}.dots i.now{background:var(--hi);box-shadow:0 0 0 2px var(--ink)}
+.card{position:relative;background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:44px clamp(18px,4vw,32px) 26px;box-shadow:6px 6px 0 var(--ink);min-height:230px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.card::before{content:"";position:absolute;top:14px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;border:2px solid var(--ink);background:var(--bg)}
+.who{font-size:13px;font-weight:700;color:var(--sub)}
+.q{font-size:clamp(20px,3.6vw,26px);font-weight:800;line-height:1.45;margin:0;text-wrap:balance}
+.term{display:inline-block;font-size:clamp(34px,7vw,52px);line-height:1.1;font-weight:800;background:linear-gradient(transparent 60%,var(--hi) 60%);padding:0 4px}
+.yomi{font-size:14px;color:var(--sub)}
+.ans{display:grid;gap:10px}
+.ans button{font:inherit;font-size:17px;text-align:left;min-height:56px;padding:12px 16px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;display:flex;gap:12px;align-items:center;line-height:1.45}
+.ans button b{flex:none;width:28px;height:28px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:14px}
+.ans button:hover:not(:disabled){border-color:var(--ink)}
+.ans button.ok{border-color:var(--ok);box-shadow:inset 0 0 0 2px var(--ok)}
+.ans button.ok b{background:var(--ok);color:var(--card)}
+.ans button.ng{border-color:var(--ng)}
+.ans button.ng b{background:var(--ng);color:var(--card)}
+.ans button:disabled{cursor:default}
+button:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.exp{background:var(--card);border-left:0;border-radius:10px;padding:14px 16px;border:2px dashed var(--line);display:none}
+.exp.on{display:block}
+.exp .v{font-weight:800;font-size:18px;margin:0 0 4px}
+.exp p{margin:0}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:800;font-size:17px;min-height:52px;padding:0 22px;border-radius:10px;border:2px solid var(--ink);background:var(--hi);color:var(--hiInk);cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.score{font-size:clamp(64px,14vw,96px);font-weight:800;line-height:1;margin:0}
+.score small{font-size:.35em}
+.weak{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.weak li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.weak b{background:linear-gradient(transparent 60%,var(--hi) 60%)}
+.modes{display:flex;gap:8px;flex-wrap:wrap}
+.modes label{position:relative}
+.modes input{position:absolute;opacity:0;inset:0}
+.modes span{display:block;min-height:44px;padding:10px 14px;border-radius:99px;border:2px solid var(--line);background:var(--card);cursor:pointer;font-size:15px;font-weight:700}
+.modes input:checked+span{border-color:var(--ink);background:var(--hi);color:var(--hiInk)}
+.modes input:focus-visible+span{outline:3px solid var(--ok)}
+.small{font-size:13px;color:var(--sub)}
+.new{display:inline-block;font-size:12px;font-weight:800;line-height:1;padding:4px 8px;border-radius:99px;background:var(--ng);color:var(--card);vertical-align:middle;margin-left:6px}
+.week{background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:12px 16px;margin-top:16px}
+.week b{background:linear-gradient(transparent 60%,var(--hi) 60%)}
+.stat{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.stat span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:14px;font-weight:700}
+.stat em{font-style:normal;font-size:18px}
+footer{border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
+footer a{color:inherit}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){.card.flip{animation:flip .35s ease}@keyframes flip{from{transform:rotateX(70deg);opacity:.2}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <header>
+    <h1>投資<mark>ことば</mark>クイズ</h1>
+    <div class="prog" id="prog"></div>
+  </header>
+
+  <section id="start">
+    <div class="card">
+      <span class="who">ハテナちゃん</span>
+      <p class="q">ニュースで聞く「配当」や「円安」って、どういう意味？ 10問で、いっしょにたしかめよう。</p>
+      <p class="small">1回10問・3分くらい。まちがえた言葉は「苦手リスト」に残ります。</p>
+    </div>
+    <div class="week" id="week"></div>
+    <div class="stat" id="stat"></div>
+    <div class="modes" role="radiogroup" aria-label="出題のしかた" style="margin-top:16px">
+      <label><input type="radio" name="mode" value="mix" checked><span>ミックス</span></label>
+      <label><input type="radio" name="mode" value="mean"><span>言葉→意味</span></label>
+      <label><input type="radio" name="mode" value="word"><span>意味→言葉</span></label>
+      <label><input type="radio" name="mode" value="new"><span>今週のことば</span></label>
+      <label><input type="radio" name="mode" value="weak"><span>苦手だけ</span></label>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn" id="go" type="button">はじめる</button>
+    </div>
+    <p class="small" id="weakInfo"></p>
+  </section>
+
+  <section id="play" hidden>
+    <div class="card" id="card"></div>
+    <div class="ans" id="ans" style="margin-top:16px"></div>
+    <div class="exp" id="exp" role="status" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="next" type="button" hidden>つぎへ</button></div>
+  </section>
+
+  <section id="done" hidden>
+    <div class="card">
+      <span class="who">アヤト</span>
+      <p class="score" id="score"></p>
+      <p class="q" id="comment"></p>
+      <p class="small" id="rec"></p>
+    </div>
+    <h2 style="font-size:20px;margin:20px 0 8px">今回まちがえた言葉</h2>
+    <ul class="weak" id="missed"></ul>
+    <div class="row" style="margin-top:16px">
+      <button class="btn" id="again" type="button">もう10問</button>
+      <button class="btn ghost" id="copy" type="button">結果をコピー</button>
+    </div>
+    <p class="small" id="copyMsg"></p>
+  </section>
+</div></div>
+
+<footer class="band"><div class="wrap">
+  <p style="margin:0">※実資金は使わない学習記録です。投資助言ではありません。言葉の意味を知るためのクイズで、何かを買う・売るをすすめるものではありません。</p>
+  <p style="margin:0">毎日の学習記録はInstagram <a href="https://www.instagram.com/paper_trade_note/">@paper_trade_note</a> で。</p>
+</div></footer>
+
+<script>
+/* PWA：自前の置き場（GitHub Pagesなど）でだけ service worker を登録。claude.ai のArtifactの中では何もしない */
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+const W=[
+ ['株','かぶ','会社にお金を出した人がもらう「会社の持ち分」のしるし'],
+ ['株価','かぶか','その会社の株1つが、今いくらでやりとりされているか'],
+ ['配当','はいとう','会社がもうけの一部を、株を持っている人に分けるお金'],
+ ['決算','けっさん','会社が「この期間にいくらもうけたか」をまとめて発表すること'],
+ ['売上','うりあげ','商品やサービスを売って入ってきたお金の合計'],
+ ['利益','りえき','売上から、かかったお金を引いて残ったもうけ'],
+ ['赤字','あかじ','かかったお金のほうが多くて、もうけがマイナスのこと'],
+ ['黒字','くろじ','入ってきたお金のほうが多くて、もうけがプラスのこと'],
+ ['時価総額','じかそうがく','株価×株の数。会社全体の「今のねだん」の目安'],
+ ['上場','じょうじょう','会社の株を、だれでも売り買いできる市場に出すこと'],
+ ['IPO','アイピーオー','会社がはじめて株を市場に出すこと。新しく上場すること'],
+ ['銘柄','めいがら','売り買いできる株や商品の一つひとつの名前'],
+ ['証券会社','しょうけんがいしゃ','株などを売り買いするときに、間に入ってくれる会社'],
+ ['投資信託','とうししんたく','みんなのお金を集めて、プロがまとめて運用するしくみ'],
+ ['インデックス','インデックス','たくさんの株の動きをまとめて1つの数にしたもの'],
+ ['日経平均','にっけいへいきん','日本の代表的な225社の株価から作る、日本の株の目安'],
+ ['S&P500','エスアンドピーごひゃく','アメリカの代表的な約500社から作る、アメリカの株の目安'],
+ ['ETF','イーティーエフ','株と同じように、市場で売り買いできる投資信託'],
+ ['分散','ぶんさん','お金を1か所に集めず、いくつかに分けておくこと'],
+ ['リスク','リスク','結果がどれくらいブレるか。もうけも損も大きくなりうること'],
+ ['リターン','リターン','投資したお金から返ってきたもうけや損のこと'],
+ ['複利','ふくり','もうけにも、またもうけがつくこと。雪だるまのように育つ'],
+ ['金利','きんり','お金を借りたり預けたりしたときにつく、お礼のような割合'],
+ ['インフレ','インフレ','ものの値段が全体的に上がっていき、お金の価値が下がること'],
+ ['円安','えんやす','ほかの国のお金にくらべて、円の力が弱くなること'],
+ ['円高','えんだか','ほかの国のお金にくらべて、円の力が強くなること'],
+ ['為替','かわせ','円とドルのように、ちがう国のお金をとりかえること'],
+ ['NISA','ニーサ','もうけにかかる税金が、決まった額までかからない国の制度'],
+ ['ポートフォリオ','ポートフォリオ','自分が持っている株や商品の組み合わせ'],
+ ['PER','ピーイーアール','株価が、1株あたりのもうけの何年分かを表す目安'],
+ ['チャート','チャート','株価などの動きを、時間の流れにそってかいたグラフ'],
+ ['ペーパートレード','ペーパートレード','本物のお金は使わずに、売り買いの練習をすること'],
+ /* ADD-TERMS-HERE: Instagramの「今日のことば」はこの行のすぐ上に足す */
+];
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let weak={};try{weak=JSON.parse(localStorage.getItem('toushi-quiz-weak')||'{}')}catch(e){}
+const saveWeak=()=>{try{localStorage.setItem('toushi-quiz-weak',JSON.stringify(weak))}catch(e){}};
+let qs=[],i=0,res=[],mode='mix';
+/* 今週のことば：配列Wのいちばん下（目印の行のすぐ上）の3語。毎週の自動追加で入れかわる */
+const NEW_N=3;
+const NEWS=new Set(W.slice(-NEW_N).map(w=>w[0]));
+const newTag=w=>NEWS.has(w[0])?'<span class="new">NEW</span>':'';
+/* 記録：れんぞく日数・さいこう点・遊んだ回数 */
+const SK='toushi-quiz-stats';
+let stats={last:'',streak:0,best:0,plays:0};try{stats=Object.assign(stats,JSON.parse(localStorage.getItem(SK)||'{}'))}catch(e){}
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const showStats=()=>{
+  const y=new Date();y.setDate(y.getDate()-1);
+  const alive=stats.last===ymd(new Date())||stats.last===ymd(y);
+  $('stat').innerHTML=stats.plays?`<span>れんぞく <em>${alive?stats.streak:0}</em> 日</span><span>さいこう <em>${stats.best}</em> / 10問</span><span>あそんだ回数 <em>${stats.plays}</em> 回</span>`:'';
+};
+const saveStats=ok=>{
+  const td=ymd(new Date()),y=new Date();y.setDate(y.getDate()-1);
+  if(stats.last!==td){stats.streak=stats.last===ymd(y)?stats.streak+1:1;stats.last=td}
+  const prevBest=stats.best;
+  if(qs.length===10&&ok>stats.best)stats.best=ok;
+  stats.plays++;
+  try{localStorage.setItem(SK,JSON.stringify(stats))}catch(e){}
+  return qs.length===10&&ok>prevBest&&stats.plays>1;
+};
+const showWeek=()=>{$('week').innerHTML=`<span class="who">今週のことば<span class="new">NEW</span></span><p style="margin:4px 0 0">${W.slice(-NEW_N).map(w=>`<b>${esc(w[0])}</b>`).join('・')}</p><p class="small" style="margin:4px 0 0">Instagramの投稿で出た言葉です。「今週のことば」モードで、この言葉だけ出題します。</p>`};
+
+const showWeak=()=>{const n=Object.keys(weak).length;$('weakInfo').textContent=n?`苦手リストに ${n} 語あります。`:'苦手リストはまだ空です。';document.querySelector('input[value=weak]').disabled=!n};
+const prog=()=>{$('prog').innerHTML=qs.length?`<span>${Math.min(i+1,qs.length)} / ${qs.length}</span><span class="dots">${qs.map((_,k)=>`<i class="${res[k]===true?'ok':res[k]===false?'ng':k===i?'now':''}"></i>`).join('')}</span>`:''};
+
+const build=mode=>{
+  let pool;
+  if(mode==='weak')pool=shuffle(W.filter(w=>weak[w[0]])).slice(0,10);
+  else if(mode==='new')pool=shuffle(W.filter(w=>NEWS.has(w[0])));
+  else{const nw=W.filter(w=>NEWS.has(w[0]));pool=shuffle([...nw,...shuffle(W.filter(w=>!NEWS.has(w[0]))).slice(0,10-nw.length)])}
+  return pool.map((w,k)=>{
+    const type=mode==='mean'?'mean':mode==='word'?'word':(k%2?'word':'mean');
+    const others=shuffle(W.filter(x=>x!==w)).slice(0,3);
+    const opts=shuffle([w,...others]);
+    return {w,type,opts};
+  });
+};
+const show=()=>{
+  const q=qs[i];
+  const card=$('card');
+  card.classList.remove('flip');void card.offsetWidth;card.classList.add('flip');
+  card.innerHTML=q.type==='mean'
+    ?`<span class="who">ハテナちゃん</span><span><span class="term">${esc(q.w[0])}</span>${newTag(q.w)}</span><span class="yomi">${esc(q.w[1])}</span><p class="q">って、どういう意味？</p>`
+    :`<span class="who">ハテナちゃん</span><p class="q">「${esc(q.w[2])}」${newTag(q.w)}</p><p class="small">この説明に合う言葉はどれ？</p>`;
+  $('ans').innerHTML=q.opts.map((o,k)=>`<button type="button" data-k="${k}"><b>${'ABCD'[k]}</b><span>${esc(q.type==='mean'?o[2]:o[0])}</span></button>`).join('');
+  $('exp').className='exp';$('exp').innerHTML='';
+  $('next').hidden=true;
+  prog();
+};
+const pick=k=>{
+  const q=qs[i];const right=q.opts[k]===q.w;
+  res[i]=right;
+  if(right){delete weak[q.w[0]]}else{weak[q.w[0]]=1}
+  saveWeak();
+  for(const b of $('ans').children){b.disabled=true;const o=q.opts[+b.dataset.k];if(o===q.w)b.classList.add('ok');else if(+b.dataset.k===k)b.classList.add('ng')}
+  $('exp').innerHTML=`<span class="who">アヤト</span><p class="v">${right?'せいかい！':'おしい！'}</p><p><b>${esc(q.w[0])}</b>（${esc(q.w[1])}）＝${esc(q.w[2])}</p>`;
+  $('exp').className='exp on';
+  $('next').hidden=false;$('next').textContent=i===qs.length-1?'結果を見る':'つぎへ';$('next').focus();
+  prog();
+};
+const finish=()=>{
+  const ok=res.filter(Boolean).length;
+  $('play').hidden=true;$('done').hidden=false;
+  $('score').innerHTML=`${ok}<small> / ${qs.length}問</small>`;
+  $('comment').textContent=ok===qs.length?'ぜんぶ正解！ニュースの言葉、もう聞きとれるね。':ok>=7?'いい感じ！まちがえた言葉だけ、もう一回やってみよう。':ok>=4?'半分くらいわかってきたね。苦手だけモードで復習しよう。':'はじめはみんなこんなもの。説明を読むだけでも力になるよ。';
+  const miss=qs.filter((_,k)=>!res[k]);
+  $('missed').innerHTML=miss.length?miss.map(q=>`<li><b>${esc(q.w[0])}</b>（${esc(q.w[1])}）<br>${esc(q.w[2])}</li>`).join(''):'<li>まちがえた言葉はありません。</li>';
+  $('copyMsg').textContent='';
+  const nb=saveStats(ok);
+  $('rec').textContent=(nb?'じこベスト更新！ ':'')+`れんぞく ${stats.streak} 日目`;
+  $('prog').innerHTML='';showWeak();showStats();
+};
+const start=()=>{
+  mode=document.querySelector('input[name=mode]:checked').value;
+  if(mode==='weak'&&!Object.keys(weak).length)mode='mix';
+  qs=build(mode);i=0;res=[];
+  if(!qs.length)return;
+  $('start').hidden=true;$('done').hidden=true;$('play').hidden=false;show();
+};
+$('go').addEventListener('click',start);
+$('again').addEventListener('click',()=>{
+  const m=document.querySelector(`input[name=mode][value="${mode}"]`);
+  if(m&&!m.disabled)m.checked=true;else document.querySelector('input[name=mode][value=mix]').checked=true;
+  start();
+});
+$('done').querySelector('.row').insertAdjacentHTML('beforeend','<button class="btn ghost" id="back" type="button">はじめの画面へ</button>');
+$('back').addEventListener('click',()=>{$('done').hidden=true;$('start').hidden=false;showWeak();showStats()});
+/* パソコンでは 1〜4 か A〜D で答え、Enter でつぎへ */
+document.addEventListener('keydown',e=>{
+  if($('play').hidden||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k='1234'.indexOf(e.key)>=0?'1234'.indexOf(e.key):'abcd'.indexOf(e.key.toLowerCase());
+  const b=k>=0&&$('ans').children[k];
+  if(b&&!b.disabled){e.preventDefault();pick(k)}
+  else if(e.key==='Enter'&&!$('next').hidden&&document.activeElement!==$('next')){e.preventDefault();$('next').click()}
+});
+$('ans').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b&&!b.disabled)pick(+b.dataset.k)});
+$('next').addEventListener('click',()=>{if(i<qs.length-1){i++;show()}else finish()});
+$('copy').addEventListener('click',async()=>{
+  const ok=res.filter(Boolean).length;
+  const t=`投資ことばクイズ ${ok}/${qs.length}問 正解！\n#投資の勉強 #paper_trade_note`;
+  try{await navigator.clipboard.writeText(t);$('copyMsg').textContent='コピーしました。'}catch(e){$('copyMsg').textContent=t}
+});
+showWeak();showWeek();showStats();
+}
+</script>
+</body>
+</html>

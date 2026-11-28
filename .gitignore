@@ -1,0 +1,5 @@
+# HANDOFF.md は本業やアカウントの事情を含むので公開しない
+HANDOFF.md
+# 架電カウンターは本業が分かるので公開しない（claude.ai のArtifactで使う）
+01_kaden-counter/
+.DS_Store
