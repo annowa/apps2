@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>架電カウンター</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e4002b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="架電">
+<!-- /PWA -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 現場の道具。速く押せて、数字が一目で読める
+   IDEA: 駅の発車標（時刻表）— 時間帯ごとの成果が並ぶ
+   PICTURE: 巨大な「アポ」数字と、押しやすい結果ボタンの盤
+   COLOUR and TYPE: 白・黒・信号赤 #e4002b・灰 / Archivo 800 + Noto Sans JP
+   LAYOUT: 上に今日の数字、中央にボタン盤、下に時間帯の表と折り返しメモ */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--sub:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#111,#f2f2f2);--soft:light-dark(#f1f1f1,#1b1b1b);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Archivo","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.num{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+header{border-top:8px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between;padding-top:14px}
+h1{font:900 clamp(26px,4vw,40px)/1.05 "Noto Sans JP",sans-serif;margin:0;text-wrap:balance}
+.date{color:var(--sub);font-size:15px}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);margin-top:18px}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:end;border-bottom:3px solid var(--line);padding-bottom:10px}
+.hero .big{font-size:clamp(96px,16vw,180px);line-height:.85;color:var(--red)}
+.hero .lab{font-weight:700;font-size:17px}
+.hero .lab small{display:block;color:var(--sub);font-weight:400;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
+.stats div{border-left:1px solid var(--line);padding:4px 10px}
+.stats div:first-child{border-left:0;padding-left:0}
+.stats b{display:block;font-size:clamp(28px,4vw,38px);line-height:1.05}
+.stats span{font-size:13px;color:var(--sub)}
+.pad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pad button{font:inherit;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:84px;padding:10px 14px;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;transition:transform .08s}
+.pad button:active{transform:scale(.97)}
+.pad button .k{font-weight:700;font-size:16px;line-height:1.3}
+.pad button .k small{display:block;font-weight:400;color:var(--sub);font-size:13px}
+.pad button .c{font-size:34px}
+.pad button.apo{background:var(--red);border-color:var(--red);color:#fff;grid-column:1/-1}
+.pad button.apo small{color:#ffd9df}
+.pad button:focus-visible,.tool button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.tool{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tool button{font:600 15px/1 "Noto Sans JP",sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tool .note{color:var(--sub);font-size:13px;align-self:center}
+h2{font:900 22px/1.2 "Noto Sans JP",sans-serif;margin:0 0 4px;border-top:3px solid var(--line);padding-top:10px}
+.lead{color:var(--sub);font-size:14px;margin:0 0 12px}
+.cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(16px,3vw,40px)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--soft);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--sub);font-weight:600;border-bottom:1px solid var(--line)}
+td.t{font-weight:800;font-family:"Archivo";font-stretch:112%;font-size:18px}
+.bar{display:inline-block;height:8px;background:var(--red);vertical-align:middle;margin-right:6px}
+tr.now td{background:var(--soft)}
+form{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px}
+input{font:16px "Noto Sans JP",sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+form button{font:700 15px "Noto Sans JP";min-height:44px;padding:0 14px;background:var(--ink);color:var(--bg);border:0;cursor:pointer}
+ul{list-style:none;padding:0;margin:12px 0 0}
+li{display:grid;grid-template-columns:64px minmax(0,1fr) 44px;gap:8px;align-items:center;border-bottom:1px solid var(--soft);padding:6px 0}
+li .tm{font-weight:800;font-family:"Archivo";font-stretch:112%;font-size:20px}
+li.done .who{text-decoration:line-through;color:var(--sub)}
+li.due .tm{color:var(--red)}
+li.due .who::after{content:"時刻を過ぎています";display:block;color:var(--red);font-size:12px;font-weight:700}
+li.soon .who::after{content:"もうすぐ";display:block;color:var(--sub);font-size:12px;font-weight:700}
+.hist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px)}
+.hist h3{font:700 16px/1.3 "Noto Sans JP",sans-serif;margin:0 0 6px}
+.hist table{font-size:14px}
+.back{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
+.back button,.back label{font:600 15px/1 "Noto Sans JP",sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
+.back input{position:absolute;opacity:0;width:1px;height:1px}
+.back label:focus-within{outline:3px solid var(--red);outline-offset:2px}
+.back .note{color:var(--sub);font-size:13px}
+@media(max-width:900px){.hist{grid-template-columns:minmax(0,1fr)}}
+li button{min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-size:16px}
+.empty{color:var(--sub);font-size:14px;padding:10px 0}
+pre{background:var(--soft);padding:12px;white-space:pre-wrap;font:14px/1.6 "Noto Sans JP",sans-serif;margin:10px 0 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.pad button,.toast{transition:none}}
+@media(max-width:760px){.top,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}form{grid-template-columns:minmax(0,1fr) 96px}form button{grid-column:1/-1}.pad button{min-height:72px}}
+</style>
+</head>
+<body>
+<div class="band">
+  <header>
+    <h1>架電カウンター</h1>
+    <span class="date" id="date"></span>
+  </header>
+
+  <section class="top">
+    <div>
+      <div class="hero">
+        <span class="big num" id="apoBig">0</span>
+        <span class="lab">今日のアポ<small id="pace">押すたびに時刻と結果を記録します</small></span>
+      </div>
+      <div class="stats">
+        <div><b class="num" id="sConn">0</b><span>担当者につながった</span></div>
+        <div><b class="num" id="sRate">–</b><span>接続からのアポ率</span></div>
+        <div><b class="num" id="sBest">–</b><span>今日いちばんつながる時間</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="pad" id="pad"></div>
+      <div class="tool">
+        <button id="undo" type="button">ひとつ戻す</button>
+        <button id="copy" type="button">日報をコピー</button>
+        <button id="reset" type="button">今日をリセット</button>
+        <span class="note" id="last"></span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="band cols">
+  <section>
+    <h2>時間帯ごとの結果</h2>
+    <p class="lead">どの時間にかけると担当者が出やすいかを、日ごとに見比べられます。</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>時間</th><th>接続</th><th>受付NG</th><th>折り返し</th><th>資料送付</th><th>アポ</th></tr></thead>
+        <tbody id="hours"></tbody>
+      </table>
+    </div>
+  </section>
+  <section>
+    <h2>折り返し・かけ直しメモ <span class="num" id="cbOpen" style="font-size:16px;color:var(--red)"></span></h2>
+    <p class="lead">会社名と、かけ直す時刻を入れておくと時刻順に並びます。</p>
+    <form id="cbForm">
+      <input id="cbName" placeholder="会社名・担当者" required aria-label="会社名・担当者">
+      <input id="cbTime" type="time" required aria-label="かけ直す時刻">
+      <button type="submit">追加</button>
+    </form>
+    <ul id="cbList"></ul>
+    <pre id="report" hidden></pre>
+  </section>
+</div>
+
+<div class="band">
+  <h2>これまでの記録</h2>
+  <p class="lead" id="histLead">この端末に残っている日をまとめます。「接続の割合」は、記録した電話のうち担当者につながった割合です（発信数は数えていません）。</p>
+  <div class="hist">
+    <section><h3>日ごと（新しい順・14日分）</h3><table><thead><tr><th>日付</th><th>接続</th><th>アポ</th><th>アポ率</th></tr></thead><tbody id="hDays"></tbody></table></section>
+    <section><h3>曜日ごと</h3><table><thead><tr><th>曜日</th><th>日数</th><th>接続</th><th>アポ</th><th>接続の割合</th></tr></thead><tbody id="hWeek"></tbody></table></section>
+    <section><h3>時間帯ごと（全部の日）</h3><table><thead><tr><th>時間</th><th>記録</th><th>接続</th><th>アポ</th><th>接続の割合</th></tr></thead><tbody id="hHour"></tbody></table></section>
+  </div>
+  <div class="back">
+    <button type="button" id="exp">記録を書き出す</button>
+    <label>記録を読み込む<input type="file" id="imp" accept="application/json,.json"></label>
+    <span class="note">記録はこの端末の中だけにあります。機種変更やホーム画面への追加の前に書き出しておくと、読み込んで続きから使えます。</span>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* PWA：自前の置き場（GitHub Pagesなど）でだけ service worker を登録。claude.ai のArtifactの中では何もしない */
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+const KINDS=[
+  {id:'conn',k:'担当者に接続',s:'決裁者・担当者と話せた'},
+  {id:'ng',k:'受付で断られた',s:'取り次ぎなし'},
+  {id:'cb',k:'折り返し・不在',s:'後でかけ直す'},
+  {id:'doc',k:'資料送付',s:'メール・FAXで送る'},
+  {id:'apo',k:'アポ獲得',s:'商談の日時が決まった'}
+];
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const key=()=>'callcounter:'+today();
+let st={log:[],cb:[]};
+const load=()=>{try{const v=JSON.parse(localStorage.getItem(key())||'null');if(v)st=v;else st={log:[],cb:[]}}catch(e){}};
+const save=()=>{try{localStorage.setItem(key(),JSON.stringify(st))}catch(e){}};
+const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),1400)};
+const count=id=>st.log.filter(x=>x.k===id).length;
+const hm=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+
+const renderPad=()=>{
+  $('pad').innerHTML=KINDS.map(x=>`<button type="button" data-k="${x.id}" class="${x.id==='apo'?'apo':''}"><span class="k">${x.k}<small>${x.s}</small></span><span class="c num">${count(x.id)}</span></button>`).join('');
+};
+const hoursRows=()=>{
+  const by={};
+  for(const x of st.log){const h=new Date(x.t).getHours();(by[h]=by[h]||{conn:0,ng:0,cb:0,doc:0,apo:0})[x.k]++}
+  return by;
+};
+const render=()=>{
+  $('date').textContent=new Date().toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
+  renderPad();
+  const apo=count('apo'),conn=count('conn')+apo;
+  $('apoBig').textContent=apo;
+  $('sConn').textContent=conn;
+  $('sRate').textContent=conn?Math.round(apo/conn*100)+'%':'–';
+  const by=hoursRows();
+  const hs=Object.keys(by).map(Number).sort((a,b)=>a-b);
+  let best=null;for(const h of hs){const v=by[h].conn+by[h].apo;if(v&&(!best||v>best.v))best={h,v}}
+  $('sBest').textContent=best?best.h+'時台':'–';
+  const max=Math.max(1,...hs.map(h=>by[h].conn+by[h].apo));
+  const now=new Date().getHours();
+  $('hours').innerHTML=hs.length?hs.map(h=>{const r=by[h],c=r.conn+r.apo;return `<tr class="${h===now?'now':''}"><td class="t">${h}:00</td><td><span class="bar" style="width:${Math.round(c/max*48)}px"></span>${c}</td><td>${r.ng}</td><td>${r.cb}</td><td>${r.doc}</td><td>${r.apo}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">まだ記録がありません。右上のボタンを押すと、ここに時間帯ごとに並びます。</td></tr>';
+  const last=st.log[st.log.length-1];
+  $('last').textContent=last?'直前：'+hm(last.t)+' '+KINDS.find(k=>k.id===last.k).k:'';
+  const list=[...st.cb].sort((a,b)=>a.time.localeCompare(b.time));
+  const nowMin=new Date().getHours()*60+new Date().getMinutes();
+  const mins=s=>{const [h,m]=String(s).split(':').map(Number);return h*60+m};
+  const cls=c=>c.done?'done':mins(c.time)<=nowMin?'due':mins(c.time)-nowMin<=15?'soon':'';
+  const openN=st.cb.filter(c=>!c.done).length;
+  $('cbOpen').textContent=openN?'のこり'+openN+'件':'';
+  $('cbList').innerHTML=list.length?list.map(c=>`<li class="${cls(c)}"><span class="tm">${esc(c.time)}</span><span class="who">${esc(c.name)}</span><button type="button" data-cb="${esc(c.id)}" aria-label="済みにする">${c.done?'↺':'✓'}</button></li>`).join(''):'<li class="empty" style="display:block">かけ直し予定はまだありません。</li>';
+  renderHist();
+};
+
+/* ===== これまでの記録（日をまたいだ集計） ===== */
+const PFX='callcounter:';
+const allDays=()=>{
+  const out=[];
+  try{for(let n=0;n<localStorage.length;n++){const k=localStorage.key(n);if(!k||!k.startsWith(PFX))continue;const d=k.slice(PFX.length);if(!/^\d{4}-\d{2}-\d{2}$/.test(d))continue;
+    let v=null;try{v=JSON.parse(localStorage.getItem(k))}catch(e){}
+    if(d===today())v=st;
+    if(v&&Array.isArray(v.log))out.push({d,log:v.log,cb:Array.isArray(v.cb)?v.cb:[]})}}catch(e){}
+  if(!out.some(x=>x.d===today()))out.push({d:today(),log:st.log,cb:st.cb});
+  return out.sort((a,b)=>b.d.localeCompare(a.d));
+};
+const WD='日月火水木金土';
+const wdOf=d=>{const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).getDay()};
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+const renderHist=()=>{
+  const days=allDays().filter(x=>x.log.length);
+  if(!days.length){const e='<tr><td colspan="5" class="empty">まだ記録がありません。</td></tr>';$('hDays').innerHTML=$('hWeek').innerHTML=$('hHour').innerHTML=e;return}
+  const cnt=(log,k)=>log.filter(x=>x.k===k).length;
+  $('hDays').innerHTML=days.slice(0,14).map(x=>{const a=cnt(x.log,'apo'),c=cnt(x.log,'conn')+a;const [,m,dd]=x.d.split('-');return `<tr class="${x.d===today()?'now':''}"><td>${+m}/${+dd}（${WD[wdOf(x.d)]}）</td><td>${c}</td><td>${a}</td><td>${pct(a,c)}</td></tr>`}).join('');
+  const wk=[...Array(7)].map(()=>({n:0,all:0,c:0,a:0}));
+  const hr={};
+  for(const x of days){const w=wk[wdOf(x.d)];w.n++;
+    for(const e of x.log){const isC=e.k==='conn'||e.k==='apo';w.all++;if(isC)w.c++;if(e.k==='apo')w.a++;
+      const h=new Date(e.t).getHours();const r=hr[h]=hr[h]||{all:0,c:0,a:0};r.all++;if(isC)r.c++;if(e.k==='apo')r.a++}}
+  $('hWeek').innerHTML=[1,2,3,4,5,6,0].filter(i=>wk[i].n).map(i=>{const w=wk[i];return `<tr><td>${WD[i]}</td><td>${w.n}</td><td>${w.c}</td><td>${w.a}</td><td>${pct(w.c,w.all)}</td></tr>`}).join('');
+  const hs=Object.keys(hr).map(Number).sort((a,b)=>a-b);
+  let best=-1,bh=null;for(const h of hs){const r=hr[h];if(r.all>=5&&r.c/r.all>best){best=r.c/r.all;bh=h}}
+  $('hHour').innerHTML=hs.map(h=>{const r=hr[h];return `<tr class="${h===bh?'now':''}"><td class="t">${h}:00</td><td>${r.all}</td><td>${r.c}</td><td>${r.a}</td><td>${pct(r.c,r.all)}${h===bh?' ★':''}</td></tr>`}).join('');
+};
+
+/* ===== 書き出し・読み込み（端末の中だけでやりとり。外へは送らない） ===== */
+/* claude.ai のArtifactの中では downloads のしくみで保存、それ以外（自前の置き場など）はふつうのダウンロード */
+const dlP=window.claude?.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+let dlReady=null;dlP.then(d=>dlReady=d);
+$('exp').addEventListener('click',async()=>{
+  const data={app:'callcounter',v:1,at:new Date().toISOString(),days:{}};
+  for(const x of allDays())data.days[x.d]={log:x.log,cb:x.cb};
+  const name='callcounter-'+today()+'.json',body=JSON.stringify(data);
+  const dl=dlReady||(window.claude?.use?await dlP:null);
+  if(dl){
+    try{await dl.save({filename:name,data:body});toast('記録を書き出しました')}
+    catch(e){toast(e&&e.code==='declined'?'書き出しをやめました':'ここでは書き出せません')}
+    return;
+  }
+  const url=URL.createObjectURL(new Blob([body],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);toast('記録を書き出しました');
+});
+$('imp').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());
+    if(!data||data.app!=='callcounter'||typeof data.days!=='object')throw 0;
+    let n=0;
+    for(const [d,v] of Object.entries(data.days)){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!v||!Array.isArray(v.log))continue;
+      const log=v.log.filter(x=>x&&KINDS.some(k=>k.id===x.k)&&Number.isFinite(x.t)).map(x=>({k:x.k,t:x.t}));
+      const cb=(Array.isArray(v.cb)?v.cb:[]).filter(c=>c&&typeof c.name==='string'&&/^\d{2}:\d{2}$/.test(c.time)).map(c=>({id:String(c.id),name:c.name,time:c.time,done:!!c.done}));
+      let cur=null;try{cur=JSON.parse(localStorage.getItem(PFX+d)||'null')}catch(_){}
+      if(d===today())cur=st;
+      const seen=new Set((cur?.log||[]).map(x=>x.k+x.t)),seenCb=new Set((cur?.cb||[]).map(c=>c.id));
+      const merged={log:[...(cur?.log||[]),...log.filter(x=>!seen.has(x.k+x.t))].sort((a,b)=>a.t-b.t),cb:[...(cur?.cb||[]),...cb.filter(c=>!seenCb.has(c.id))]};
+      localStorage.setItem(PFX+d,JSON.stringify(merged));if(d===today())st=merged;n++;
+    }
+    render();toast(n+'日分を読み込みました');
+  }catch(err){toast('このファイルは読み込めません')}
+});
+
+/* パソコンで使うとき：数字キー1〜5で記録 */
+document.addEventListener('keydown',e=>{
+  if(e.target.closest?.('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return;
+  const n=+e.key;if(n>=1&&n<=KINDS.length){const b=$('pad').querySelector(`[data-k="${KINDS[n-1].id}"]`);if(b){e.preventDefault();b.click()}}
+});
+const report=()=>{
+  const apo=count('apo'),conn=count('conn')+apo;
+  const by=hoursRows();
+  const lines=Object.keys(by).map(Number).sort((a,b)=>a-b).map(h=>`  ${h}時台：接続${by[h].conn+by[h].apo}／アポ${by[h].apo}`);
+  const open=st.cb.filter(c=>!c.done).sort((a,b)=>a.time.localeCompare(b.time)).map(c=>`  ${c.time} ${c.name}`);
+  return `【${today()} 架電報告】\nアポ：${apo}件\n担当者接続：${conn}件（アポ率 ${conn?Math.round(apo/conn*100)+'%':'–'}）\n受付NG：${count('ng')}件／折り返し・不在：${count('cb')}件／資料送付：${count('doc')}件\n時間帯別：\n${lines.join('\n')||'  記録なし'}\n未対応のかけ直し：\n${open.join('\n')||'  なし'}`;
+};
+
+$('pad').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;st.log.push({k:b.dataset.k,t:Date.now()});save();render();toast(KINDS.find(k=>k.id===b.dataset.k).k+' を記録');if(b.dataset.k==='cb')$('cbName').focus()});
+$('undo').addEventListener('click',()=>{if(!st.log.length)return toast('戻す記録がありません');st.log.pop();save();render();toast('ひとつ戻しました')});
+let armed=false;
+$('reset').addEventListener('click',()=>{if(!armed){armed=true;$('reset').textContent='もう一度押すと消去';setTimeout(()=>{armed=false;$('reset').textContent='今日をリセット'},3000);return}st={log:[],cb:[]};save();render();armed=false;$('reset').textContent='今日をリセット';toast('今日の記録を消しました')});
+$('copy').addEventListener('click',async()=>{const t=report();const pre=$('report');pre.textContent=t;pre.hidden=false;try{await navigator.clipboard.writeText(t);toast('日報をコピーしました')}catch(e){toast('下の日報を選んでコピーしてください')}});
+$('cbForm').addEventListener('submit',e=>{e.preventDefault();const name=$('cbName').value.trim(),time=$('cbTime').value;if(!name||!time)return;st.cb.push({id:String(Date.now()),name,time,done:false});save();$('cbName').value='';$('cbTime').value='';render();toast('かけ直しを追加')});
+$('cbList').addEventListener('click',e=>{const b=e.target.closest('button[data-cb]');if(!b)return;const c=st.cb.find(x=>x.id===b.dataset.cb);if(c){c.done=!c.done;save();render()}});
+load();render();
+let cur=key();
+setInterval(()=>{const k=key();if(k!==cur){cur=k;load();}render()},60000);
+}
+</script>
+</body>
+</html>
