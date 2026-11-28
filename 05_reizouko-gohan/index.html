@@ -44,7 +44,7 @@ h3{font-size:17px;font-weight:700}
 .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
 .counts{color:var(--sub);font-size:14px;font-variant-numeric:tabular-nums}
 .note{color:var(--sub);font-size:14px;margin:0}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:16px 0 18px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:6px}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:16px 0 18px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:6px}
 .tabs button{font:700 15px/1.2 var(--f-disp);min-height:48px;border:2px solid var(--rule);background:var(--card);color:var(--ink);border-radius:10px;cursor:pointer;padding:4px}
 .tabs button[aria-selected="true"]{background:var(--leaf);border-color:var(--leaf);color:var(--on-leaf)}
 .steps{display:flex;gap:8px;margin:16px 0 14px;flex-wrap:wrap}
@@ -78,6 +78,33 @@ button{font-family:var(--f-body)}
 .foods .age.old{color:var(--yolk);font-weight:700}
 .foods button{min-height:44px;border:1px solid var(--rule);background:var(--card);color:var(--sub);border-radius:8px;cursor:pointer;font-size:16px}
 .empty{color:var(--sub);font-size:14px;padding:6px 0}
+.badge{display:inline-block;min-width:1.4em;margin-left:4px;padding:0 5px;border-radius:999px;background:var(--yolk);color:var(--on-leaf);font-size:12px;line-height:1.5}
+.badge:empty{display:none}
+.foods li.fd{grid-template-columns:minmax(0,1fr) auto}
+.foods .nm small{display:block;font-weight:400}
+.qty{min-height:44px;padding:0 14px;border:1.5px solid var(--rule);border-radius:999px;background:var(--card);color:var(--ink);font:700 16px var(--f-disp);cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
+.qty.unk{color:var(--sub);font-weight:500;font-size:14px}
+.qty.low{border-color:var(--yolk);background:var(--yolk-soft)}
+.fedit{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 0 8px}
+.fedit input[type=number]{flex:0 1 110px}
+select{font:16px var(--f-body);min-height:48px;border:1.5px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 8px}
+.foods li.sh{grid-template-columns:minmax(0,1fr) auto 44px}
+.foods li.sh .chip{justify-content:flex-start;width:100%;text-align:left}
+.foods li.sh .chip[aria-pressed="true"]{text-decoration:line-through;color:var(--sub)}
+.foods.buy li{grid-template-columns:minmax(0,1fr) auto auto 44px}
+.foods.buy .nm{background:none;border:0;padding:0;text-align:left;color:var(--ink);cursor:pointer;font:700 16px var(--f-body);min-height:44px}
+.auto{min-height:36px;padding:0 10px;border-radius:999px;border:1.5px solid var(--rule);background:var(--card);color:var(--sub);font-size:13px;cursor:pointer}
+.auto[aria-pressed="true"]{border-color:var(--leaf);color:var(--leaf);font-weight:700}
+.buyform{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;align-items:end}
+.fld{display:grid;gap:2px;font-size:13px;color:var(--sub)}
+.fld input,.fld select{width:100%;flex:none}
+@media (max-width:620px){.buyform{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.buyform .wide{grid-column:1/-1}.buyform button{grid-column:1/-1}}
+.userow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;border-bottom:1px dotted var(--rule);padding:6px 0}
+.userow .ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.userow input[type=number]{width:90px;flex:none;min-height:44px}
+.userow small{display:block;color:var(--sub);font-size:12px}
+.pick li.f{grid-template-columns:28px minmax(0,1fr) 72px 76px}
+.pick select{min-height:44px}
 /* つくる */
 .cond{display:grid;gap:14px}
 .stepper{display:flex;align-items:center;gap:8px}
@@ -145,7 +172,8 @@ ol.how{margin:0;padding-left:1.4em;display:grid;gap:6px;font-size:15px}
   <nav class="tabs" id="tabs" role="tablist">
     <button type="button" role="tab" data-t="make" id="tab-make">つくる</button>
     <button type="button" role="tab" data-t="foods" id="tab-foods">冷蔵庫</button>
-    <button type="button" role="tab" data-t="sea" id="tab-sea">調味料・道具</button>
+    <button type="button" role="tab" data-t="shop" id="tab-shop">買い物<span class="badge" id="shopBadge"></span></button>
+    <button type="button" role="tab" data-t="sea" id="tab-sea">調味料<br>道具</button>
     <button type="button" role="tab" data-t="log" id="tab-log">きろく</button>
   </nav>
 
@@ -173,10 +201,10 @@ ol.how{margin:0;padding-left:1.4em;display:grid;gap:6px;font-size:15px}
     <div class="box">
       <h2>冷蔵庫の中身</h2>
       <form class="row" id="foodForm">
-        <input type="text" id="foodIn" placeholder="例：豚こま、キャベツ、卵" aria-label="食材の名前" autocomplete="off">
+        <input type="text" id="foodIn" placeholder="例：豚こま 300g、卵 10個、キャベツ" aria-label="食材の名前と量" autocomplete="off">
         <button class="btn main" type="submit">追加</button>
       </form>
-      <p class="note">「、」で区切ると、まとめて追加できます。</p>
+      <p class="note">「、」で区切ると、まとめて追加できます。量（300g・10個・1000ml など）は書かなくても大丈夫です。「いつも買う量」を決めてある食材は、その量で入ります。</p>
       <div class="photo ai-only">
         <label>食材を写真で追加<input type="file" id="phFood" accept="image/*"></label>
         <label>レシートで追加<input type="file" id="phReceipt" accept="image/*"></label>
@@ -187,9 +215,42 @@ ol.how{margin:0;padding-left:1.4em;display:grid;gap:6px;font-size:15px}
     <div class="box">
       <div class="row" style="justify-content:space-between"><h3>いま入っているもの</h3><span class="note" id="foodCount"></span></div>
       <ul class="foods" id="foodList"></ul>
-      <p class="note">追加してから日がたったものは黄色で出ます。レシピはそれを先に使うように選びます。</p>
+      <p class="note">量を押すと、直したり「使い切った」にできます。使い切ると冷蔵庫から消え、買い物リストに入ります。日がたったものは黄色で出て、レシピはそれを先に使います。</p>
     </div>
     <button type="button" class="btn main big" id="next1" hidden>次へ：調味料</button>
+  </section>
+
+  <!-- 買い物 -->
+  <section class="panel" id="p-shop" hidden>
+    <div class="box">
+      <div class="row" style="justify-content:space-between"><h2>買い物リスト</h2><span class="note" id="shopCount"></span></div>
+      <form class="row" id="shopForm">
+        <input type="text" id="shopIn" placeholder="例：牛乳 1000ml、卵" aria-label="買うものの名前と量" autocomplete="off">
+        <button class="btn main" type="submit">追加</button>
+      </form>
+      <ul class="foods" id="shopList"></ul>
+      <div class="row">
+        <button type="button" class="btn main" id="shopBought">印をつけたものを買った</button>
+        <button type="button" class="btn" id="shopCopy">リストをコピー</button>
+        <button type="button" class="btn ghost" id="shopClear">印をつけたものを消す</button>
+      </div>
+      <p class="note">お店で買ったものを押して印をつけ、「買った」を押すと、その量で冷蔵庫に入ります。レシートの写真で冷蔵庫に入れたものも、ここから自動で消えます。</p>
+      <label class="toggle"><input type="checkbox" id="autoShop" checked> 使い切ったら自動で買い物リストに入れる</label>
+      <pre id="shopOut" hidden></pre>
+    </div>
+    <div class="box">
+      <h2>いつも買う量</h2>
+      <p class="note">食材ごとに、1回に買う量を決めておきます。買い物リストにその量で入り、「買った」でその量が冷蔵庫に入ります。「残りがこれ以下」を決めると、使い切る前に買い物リストへ入ります（例：卵は残り2個で）。</p>
+      <form class="buyform" id="buyForm">
+        <label class="fld wide"><span>食材</span><input type="text" id="buyName" placeholder="例：卵" autocomplete="off" required></label>
+        <label class="fld"><span>買う量</span><input type="number" id="buyAmt" min="0" step="any" inputmode="decimal" placeholder="10" required></label>
+        <label class="fld"><span>単位</span><select id="buyUnit"></select></label>
+        <label class="fld"><span>残りがこれ以下で</span><input type="number" id="buyMin" min="0" step="any" inputmode="decimal" placeholder="0"></label>
+        <button class="btn main" type="submit" id="buySave">決める</button>
+      </form>
+      <div id="buySugWrap"><div class="lbl">冷蔵庫にあって、まだ決めていないもの（押すと上に入ります）</div><div class="chips" id="buySuggest"></div></div>
+      <ul class="foods buy" id="buyList"></ul>
+    </div>
   </section>
 
   <!-- 調味料・道具 -->
@@ -235,7 +296,7 @@ ol.how{margin:0;padding-left:1.4em;display:grid;gap:6px;font-size:15px}
 <div class="sheet" id="sheet" hidden>
   <div class="in" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <h2 id="sheetTitle">写真から見つけたもの</h2>
-    <p class="note" id="sheetNote">追加するものに印をつけます。名前は直せます。</p>
+    <p class="note" id="sheetNote">追加するものに印をつけます。名前と量は直せます（量は空でも大丈夫です）。</p>
     <ul class="pick" id="pickList"></ul>
     <div class="row"><button type="button" class="btn main" id="pickOk">追加する</button><button type="button" class="btn ghost" id="pickNo">やめる</button></div>
   </div>
@@ -344,7 +405,7 @@ const R=[
 const KEY='reizouko-gohan:v1';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fresh=()=>({v:1,setup:false,foods:[],sea:[...SEA_DEFAULT],seaCustom:[],tools:[...TOOL_DEFAULT],toolCustom:[],hist:[],pref:{n:2,time:30,mood:'おまかせ',genre:'こだわらない',strict:true,ai:true}});
+const fresh=()=>({v:1,setup:false,foods:[],sea:[...SEA_DEFAULT],seaCustom:[],tools:[...TOOL_DEFAULT],toolCustom:[],hist:[],buy:[],shop:[],pref:{n:2,time:30,mood:'おまかせ',genre:'こだわらない',strict:true,ai:true,autoShop:true}});
 let S=fresh();
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.v===1)S={...fresh(),...v,pref:{...fresh().pref,...(v.pref||{})}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -357,6 +418,33 @@ const daysAgo=iso=>Math.max(0,Math.round((new Date(today())-new Date(iso))/864e5
 const ALIAS=Object.entries(F).flatMap(([k,f])=>f.a.map(a=>[a,k])).sort((x,y)=>y[0].length-x[0].length);
 const keyOf=name=>{const s=String(name);for(const [a,k] of ALIAS)if(s.includes(a))return k;return null};
 const haveKeys=()=>new Set(S.foods.map(f=>keyOf(f.name)).filter(Boolean));
+
+/* ===== 量（個数・g・ml）と、いつも買う量・買い物リスト ===== */
+const UNITS=['g','ml','個','本','枚','袋','パック','束','玉','丁','切れ','缶','株'];
+const unitOpts=cur=>UNITS.map(u=>`<option${u===cur?' selected':''}>${u}</option>`).join('');
+const defUnit=name=>{const k=keyOf(name);if(k==='milk')return 'ml';const u=k&&F[k].u;return u&&!['杯','人分'].includes(u[0])?u[0]:'g'};
+const fmtN=x=>String(Math.round(x*100)/100);
+const fmtQ=(q,u)=>q==null?'量？':fmtN(q)+u;
+/* 「豚こま 300g」「卵10個」「牛乳 1L」→ {name, qty, unit} */
+const parseItem=str=>{const s=String(str).normalize('NFKC').trim();
+  const m=s.match(/^(.+?)\s*(\d+(?:\.\d+)?)\s*(kg|g|グラム|ml|mL|ML|L|l|リットル|cc|個|コ|本|枚|袋|パック|束|玉|丁|切れ|缶|株)?$/);
+  if(!m)return {name:s,qty:null,unit:null};
+  let q=+m[2],u=m[3]||null;
+  if(u==='kg'){q*=1000;u='g'}else if(u==='グラム')u='g';else if(u==='L'||u==='l'||u==='リットル'){q*=1000;u='ml'}else if(u==='mL'||u==='ML'||u==='cc')u='ml';else if(u==='コ')u='個';
+  return {name:m[1].trim(),qty:q,unit:u}};
+/* 1単位が何gか（g・ml はそのまま、個・本などは食品表から） */
+const gPer=(name,unit)=>{if(unit==='g'||unit==='ml')return 1;const k=keyOf(name);return k&&F[k].u&&F[k].u[0]===unit?F[k].u[1]:null};
+const same=(a,b)=>a===b||(!!keyOf(a)&&keyOf(a)===keyOf(b));
+const findBuy=name=>S.buy.find(b=>b.name===name)||S.buy.find(b=>same(b.name,name));
+const addShop=(name,from)=>{if(S.shop.some(s=>!s.done&&same(s.name,name)))return false;const b=findBuy(name);
+  S.shop.push({id:uid(),name:String(name).slice(0,30),amount:b?b.amount:null,unit:b?b.unit:defUnit(name),done:false,from});return true};
+let shopAdded=0;
+/* 使い切った：冷蔵庫から消して、買い物リストへ */
+const useUp=(f,toShop=true)=>{S.foods=S.foods.filter(x=>x.id!==f.id);const b=findBuy(f.name);
+  if(toShop&&S.pref.autoShop&&(!b||b.auto!==false)&&addShop(f.name,'auto'))shopAdded++};
+/* 量を変えたら：0以下なら使い切り、「残りがこれ以下」なら買い物リストへ */
+const setQty=(f,q)=>{if(q<=1e-9)return useUp(f);f.qty=Math.round(q*100)/100;const b=findBuy(f.name);
+  if(b&&b.min>0&&f.qty<=b.min&&S.pref.autoShop&&b.auto!==false&&addShop(f.name,'auto'))shopAdded++};
 const seaSet=()=>new Set([...S.sea,...S.seaCustom]);
 const toolSet=()=>new Set([...S.tools,...S.toolCustom]);
 const seaKey=name=>{const s=String(name);if(SEA[s])return s;const alias={'醤油':'しょうゆ','味噌':'みそ','油':'サラダ油','胡椒':'こしょう','味醂':'みりん','料理酒':'酒','だし':'和風だし','ほんだし':'和風だし','鶏がら':'鶏がらスープの素','ウスターソース':'ソース','中濃ソース':'ソース','とんかつソース':'ソース','マヨ':'マヨネーズ','ニンニク':'にんにく','生姜':'しょうが','ショウガ':'しょうが','オリーブオイル':'サラダ油','白ごま':'ごま','いりごま':'ごま','片栗':'片栗粉','薄力粉':'小麦粉','塩こしょう':'塩'};
@@ -449,7 +537,7 @@ const num0=v=>Number.isFinite(+v)?+v:0;
 
 async function aiSuggest(){
   const P=S.pref;
-  const foods=[...S.foods].sort((a,b)=>a.added.localeCompare(b.added)).map(f=>f.name+(daysAgo(f.added)>=4?'（'+daysAgo(f.added)+'日前から）':''));
+  const foods=[...S.foods].sort((a,b)=>a.added.localeCompare(b.added)).map(f=>{const d=daysAgo(f.added),n=[f.qty!=null?'残り'+fmtQ(f.qty,f.unit):'',d>=4?d+'日前から':''].filter(Boolean);return f.name.slice(0,22)+(n.length?'（'+n.join('・')+'）':'')});
   const res=aiMode==='proxy'
     ?await proxy({kind:'recipe',n:P.n,time:P.time,mood:P.mood,genre:P.genre,strict:P.strict,foods,sea:[...seaSet()],tools:[...toolSet()]})
     :await sampleRecipe(P,foods);
@@ -464,7 +552,7 @@ async function sampleRecipe(P,foods){
 - 使える調味料：${[...seaSet()].join('、')||'なし'}
 - 使える調理器具：${[...toolSet()].join('、')||'なし'}
 ${P.strict?'- 食材・調味料・器具は上の一覧にあるものだけを使う（買い足しなし）。水は使ってよい。':'- 足りないものは1レシピにつき2つまで買い足してよい。そのときは missing に名前を入れる。'}
-- 3つは主な食材や調理法が重ならないようにする。古い食材を優先して使う。
+- 3つは主な食材や調理法が重ならないようにする。古い食材を優先して使う。残りの量が書いてある食材は、その量を超えて使わない。
 - 分量は${P.n}人分の合計で、家庭でわかる書き方（g、個、大さじ・小さじ）にする。
 JSONだけで答えてください。形：
 {"recipes":[{"title":"料理名","minutes":15,"genre":"和","point":"30字以内の特徴","ingredients":[{"name":"豚こま","amount":"160g","grams":160,"kcal":350,"protein":28,"fat":26,"carbs":0,"salt":0.2}],"seasonings":[{"name":"しょうゆ","amount":"大さじ1"}],"tools":["フライパン"],"missing":[],"steps":["手順1","手順2"]}]}
@@ -501,6 +589,14 @@ const card=(r,i)=>{
   const pk=p*4,fk=f*9,ck=c*4,tot=Math.max(1,pk+fk+ck);
   const missTag=r.missing&&r.missing.length?`<span class="tag miss">買い足し ${esc(r.missing.join('・'))}</span>`:'';
   const usesFridge=r.ing.filter(x=>!x.missing);
+  /* 冷蔵庫の食材ごとに、レシピで使う量（その食材の単位で）を見積もる */
+  const uses=S.foods.map(fd=>{const x=usesFridge.find(x=>(x.key&&keyOf(fd.name)===x.key)||fd.name.includes(x.name)||x.name.includes(fd.name));if(!x)return null;
+    const gp=gPer(fd.name,fd.unit);let est=x.g>0&&gp?x.g/gp:null;
+    if(est!=null){est=fd.unit==='g'||fd.unit==='ml'?Math.round(est):Math.max(.5,Math.round(est*2)/2);if(fd.qty!=null)est=Math.min(est,fd.qty)}
+    return {fd,est}}).filter(Boolean);
+  const useRows=uses.map(({fd,est})=>fd.qty!=null
+    ?`<div class="userow" data-fid="${esc(fd.id)}"><span><b>${esc(fd.name)}</b><small>残り ${esc(fmtQ(fd.qty,fd.unit))}</small></span><span class="ctl"><input type="number" min="0" step="any" inputmode="decimal" value="${est??''}" aria-label="${esc(fd.name)}の使った量"><span>${esc(fd.unit)}</span><button type="button" class="chip" data-all="${esc(fmtN(fd.qty))}">全部</button></span></div>`
+    :`<div class="userow" data-fid="${esc(fd.id)}"><span><b>${esc(fd.name)}</b><small>量は未登録</small></span><span class="ctl"><button type="button" class="chip" data-use aria-pressed="false">使い切った</button></span></div>`).join('');
   return `<article class="rc">
    <div class="top"><h3>${esc(r.title)}</h3><div class="tags">${r.minutes?`<span class="tag time">${esc(r.minutes)}分</span>`:''}${r.genre?`<span class="tag">${esc(r.genre)}</span>`:''}${(r.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${missTag}</div></div>
    ${r.point?`<p class="point">${esc(r.point)}</p>`:''}
@@ -513,11 +609,12 @@ const card=(r,i)=>{
      <p class="nutnote">日本食品標準成分表をもとにした目安です${nut.ai?`（${nut.ai}品目はAIの推定）`:''}。緑＝たんぱく質・黄＝脂質・灰＝炭水化物のカロリーの割合。</p></div>
    </div>
    <div><div class="lbl">作り方</div><ol class="how">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>
-   <div class="row"><button type="button" class="btn main" data-made="${i}">これを作った</button></div>
+   <div class="row"><button type="button" class="btn main" data-made="${i}">これを作った</button>${r.missing&&r.missing.length?`<button type="button" class="btn" data-buymiss="${i}">足りないものを買い物リストへ</button>`:''}</div>
    <div class="used" id="used-${i}" hidden>
-     <div class="lbl">使い切った食材に印をつけると、冷蔵庫から外します</div>
-     <div class="chips">${S.foods.filter(fd=>usesFridge.some(x=>(x.key&&keyOf(fd.name)===x.key)||fd.name.includes(x.name)||x.name.includes(fd.name))).map(fd=>`<button type="button" class="chip" data-use="${esc(fd.id)}" aria-pressed="false">${esc(fd.name)}</button>`).join('')||'<span class="note">冷蔵庫の食材は使っていません。</span>'}</div>
-     <div class="row"><button type="button" class="btn" data-done="${i}">決定</button></div>
+     <div class="lbl">使った量（レシピから見積もりました。直せます）</div>
+     ${useRows||'<p class="note">冷蔵庫の食材は使っていません。</p>'}
+     <p class="note">残りが0になったものは冷蔵庫から消え、買い物リストに入ります。</p>
+     <div class="row"><button type="button" class="btn main" data-done="${i}">冷蔵庫に反映する</button></div>
    </div>
   </article>`;
 };
@@ -543,27 +640,101 @@ $('go').onclick=()=>go(false);
 $('recipes').addEventListener('click',e=>{
   const m=e.target.closest('[data-made]');if(m){$('used-'+m.dataset.made).hidden=false;m.disabled=true;return}
   const u=e.target.closest('[data-use]');if(u){u.setAttribute('aria-pressed',u.getAttribute('aria-pressed')==='true'?'false':'true');return}
+  const al=e.target.closest('[data-all]');if(al){al.closest('.userow').querySelector('input').value=al.dataset.all;return}
+  const bm=e.target.closest('[data-buymiss]');if(bm){const r=shown[+bm.dataset.buymiss];let n=0;for(const m of r.missing){const s=String(m);if(TOOLS.some(t=>s.includes(t))||toolSet().has(s))continue;if(addShop(s,'hand'))n++}save();renderAll(false);bm.disabled=true;toast(n?n+'品を買い物リストに入れました':'もう買い物リストに入っています');return}
   const d=e.target.closest('[data-done]');if(d){const i=+d.dataset.done,r=shown[i];const box=$('used-'+i);
-    const ids=[...box.querySelectorAll('[data-use][aria-pressed="true"]')].map(b=>b.dataset.use);
-    S.foods=S.foods.filter(f=>!ids.includes(f.id));
+    shopAdded=0;let changed=0,gone=0;
+    for(const row of box.querySelectorAll('.userow')){const f=S.foods.find(x=>x.id===row.dataset.fid);if(!f)continue;
+      const inp=row.querySelector('input');
+      if(inp){const used=Math.max(0,+inp.value||0);if(used>0){changed++;if(f.qty-used<=1e-9)gone++;setQty(f,f.qty-used)}}
+      else if(row.querySelector('[data-use][aria-pressed="true"]')){changed++;gone++;useUp(f)}}
     const k=Math.round(nutLocal(r,S.pref.n).v[0]);
     S.hist.unshift({at:today(),title:String(r.title),n:S.pref.n,kcal:k});S.hist=S.hist.slice(0,300);save();
-    box.innerHTML='<p class="note">きろくに残しました'+(ids.length?'。'+ids.length+'品を冷蔵庫から外しました':'')+'。</p>';renderAll(false)}
+    box.innerHTML='<p class="note">きろくに残しました。'+(changed?changed+'品の量を減らしました'+(gone?'（'+gone+'品は使い切り）':'')+'。':'')+(shopAdded?shopAdded+'品を買い物リストに入れました。':'')+'</p>';renderAll(false)}
 });
 
 /* ===== 冷蔵庫 ===== */
-const addFoods=names=>{let n=0;for(let nm of names){nm=String(nm).trim().slice(0,30);if(!nm)continue;if(S.foods.some(f=>f.name===nm))continue;S.foods.push({id:uid(),name:nm,added:today()});n++}save();renderAll(false);return n};
+/* 食材を入れる（文字列「豚こま 300g」でも {name,qty,unit} でもよい）。同じ名前があれば量を足す。買い物リストの同じものは消す */
+let lastShopRemoved=0;
+const addFoods=items=>{let n=0;lastShopRemoved=0;
+  for(const it of items){const p=typeof it==='string'?parseItem(it):{...it};p.name=String(p.name||'').trim().slice(0,30);if(!p.name)continue;
+    const b=findBuy(p.name);
+    if(p.qty==null&&b){p.qty=b.amount;p.unit=b.unit}
+    if(!UNITS.includes(p.unit))p.unit=p.qty!=null&&b&&b.unit?b.unit:defUnit(p.name);
+    if(!(p.qty>0))p.qty=null;
+    const ex=S.foods.find(f=>f.name===p.name);
+    if(ex){if(p.qty!=null){if(ex.qty==null||ex.unit!==p.unit){const a=gPer(ex.name,ex.unit),c=gPer(p.name,p.unit);
+          if(ex.qty!=null&&a&&c){ex.qty=Math.round((ex.qty+p.qty*c/a)*100)/100}else{ex.qty=p.qty;ex.unit=p.unit}}
+        else ex.qty=Math.round((ex.qty+p.qty)*100)/100}}
+    else S.foods.push({id:uid(),name:p.name,added:today(),qty:p.qty,unit:p.unit});
+    n++;
+    const before=S.shop.length;S.shop=S.shop.filter(s=>s.done||!same(s.name,p.name));lastShopRemoved+=before-S.shop.length}
+  save();renderAll(false);return n};
 const splitNames=s=>String(s).split(/[、,，\n・\/／]+|\s{2,}/).map(x=>x.trim()).filter(Boolean);
-$('foodForm').onsubmit=e=>{e.preventDefault();const n=addFoods(splitNames($('foodIn').value));$('foodIn').value='';if(n)toast(n+'品を追加しました')};
+const addedMsg=n=>n+'品を冷蔵庫に入れました'+(lastShopRemoved?'（買い物リストから'+lastShopRemoved+'品消しました）':'');
+$('foodForm').onsubmit=e=>{e.preventDefault();const n=addFoods(splitNames($('foodIn').value));$('foodIn').value='';if(n)toast(addedMsg(n))};
 $('commonChips').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const nm=b.dataset.v;const i=S.foods.findIndex(f=>f.name===nm);if(i>=0){S.foods.splice(i,1);save();renderAll(false)}else addFoods([nm])};
-$('foodList').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const f=S.foods.find(x=>x.id===b.dataset.del);S.foods=S.foods.filter(x=>x.id!==b.dataset.del);save();renderAll(false);if(f)toast(f.name+' を外しました')};
+let editId=null;
+$('foodList').onclick=e=>{
+  const q=e.target.closest('[data-q]');if(q){editId=editId===q.dataset.q?null:q.dataset.q;renderFoods();const n=$('eqN');if(n)n.focus();return}
+  const f=S.foods.find(x=>x.id===editId);if(!f)return;
+  if(e.target.closest('#eqSave')){const v=$('eqN').value.trim();shopAdded=0;f.unit=$('eqU').value;if(v==='')f.qty=null;else setQty(f,Math.max(0,+v||0));editId=null;save();renderAll(false);toast(shopAdded?'買い物リストに入れました':'量を直しました');return}
+  if(e.target.closest('#eqUp')){shopAdded=0;useUp(f);editId=null;save();renderAll(false);toast(f.name+' を使い切りました'+(shopAdded?'（買い物リストへ）':''));return}
+  if(e.target.closest('#eqDel')){useUp(f,false);editId=null;save();renderAll(false);toast(f.name+' を消しました');return}
+};
+$('foodList').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='eqN'){e.preventDefault();$('eqSave').click()}});
 const renderFoods=()=>{
   const list=[...S.foods].sort((a,b)=>a.added.localeCompare(b.added));
-  $('foodList').innerHTML=list.length?list.map(f=>{const d=daysAgo(f.added);return `<li><span class="nm">${esc(f.name)}</span><span class="age ${d>=4?'old':''}">${d?d+'日前':'きょう'}</span><button type="button" data-del="${esc(f.id)}" aria-label="${esc(f.name)}を外す">✕</button></li>`}).join(''):'<li class="empty">まだ何も入っていません。上の入力欄か、よく使う食材のボタンから追加します。</li>';
+  $('foodList').innerHTML=list.length?list.map(f=>{const d=daysAgo(f.added);const b=findBuy(f.name);const low=f.qty!=null&&b&&b.min>0&&f.qty<=b.min;
+    return `<li class="fd"><span class="nm">${esc(f.name)}<small class="age ${d>=4?'old':''}">${d?d+'日前に追加':'きょう追加'}</small></span><button type="button" class="qty ${f.qty==null?'unk':''} ${low?'low':''}" data-q="${esc(f.id)}" aria-expanded="${editId===f.id}" aria-label="${esc(f.name)}の量 ${esc(fmtQ(f.qty,f.unit))}（押すと直せます）">${esc(fmtQ(f.qty,f.unit))}</button>
+    ${editId===f.id?`<div class="fedit"><input type="number" id="eqN" min="0" step="any" inputmode="decimal" value="${f.qty??''}" placeholder="量" aria-label="残りの量"><select id="eqU" aria-label="単位">${unitOpts(f.unit)}</select><button type="button" class="btn main" id="eqSave">保存</button><button type="button" class="btn" id="eqUp">使い切った</button><button type="button" class="btn ghost" id="eqDel">まちがいなので消す</button></div>`:''}</li>`}).join(''):'<li class="empty">まだ何も入っていません。上の入力欄か、よく使う食材のボタンから追加します。</li>';
   $('foodCount').textContent=S.foods.length+'品';
   const names=new Set(S.foods.map(f=>f.name));
   $('commonChips').innerHTML=COMMON.map(v=>`<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${names.has(v)}">${esc(v)}</button>`).join('');
 };
+
+/* ===== 買い物リスト ===== */
+const renderShop=()=>{
+  const open=S.shop.filter(s=>!s.done).length;
+  $('shopBadge').textContent=open||'';
+  $('shopCount').textContent=S.shop.length?`のこり ${open}品`:'';
+  $('shopList').innerHTML=S.shop.length?S.shop.map(s=>`<li class="sh"><button type="button" class="chip" data-sh="${esc(s.id)}" aria-pressed="${!!s.done}">${esc(s.name)}</button><span class="age">${s.amount!=null?esc(fmtQ(s.amount,s.unit)):''}${s.from==='auto'?'<small>自動で追加</small>':''}</span><button type="button" data-shdel="${esc(s.id)}" aria-label="${esc(s.name)}をリストから消す">✕</button></li>`).join(''):'<li class="empty">買うものはありません。</li>';
+  $('autoShop').checked=S.pref.autoShop;
+};
+$('shopForm').onsubmit=e=>{e.preventDefault();let n=0;
+  for(const t of splitNames($('shopIn').value)){const p=parseItem(t);if(!p.name)continue;if(S.shop.some(s=>!s.done&&same(s.name,p.name)))continue;const b=findBuy(p.name);
+    S.shop.push({id:uid(),name:p.name.slice(0,30),amount:p.qty??(b?b.amount:null),unit:p.qty!=null?(p.unit||defUnit(p.name)):(b?b.unit:defUnit(p.name)),done:false,from:'hand'});n++}
+  $('shopIn').value='';save();renderAll(false);if(n)toast(n+'品を買い物リストに入れました')};
+$('shopList').onclick=e=>{const c=e.target.closest('[data-sh]');if(c){const s=S.shop.find(x=>x.id===c.dataset.sh);if(s){s.done=!s.done;save();renderAll(false)}return}
+  const d=e.target.closest('[data-shdel]');if(d){S.shop=S.shop.filter(x=>x.id!==d.dataset.shdel);save();renderAll(false)}};
+$('shopBought').onclick=()=>{const got=S.shop.filter(s=>s.done);if(!got.length)return toast('買ったものを押して印をつけてください');
+  S.shop=S.shop.filter(s=>!s.done);const n=addFoods(got.map(s=>({name:s.name,qty:s.amount,unit:s.unit})));toast(n+'品を冷蔵庫に入れました')};
+$('shopClear').onclick=()=>{const n=S.shop.filter(s=>s.done).length;if(!n)return toast('消すものに印をつけてください');S.shop=S.shop.filter(s=>!s.done);save();renderAll(false);toast(n+'品を消しました')};
+$('shopCopy').onclick=async()=>{const open=S.shop.filter(s=>!s.done);if(!open.length)return toast('買うものはありません');
+  const t='【買い物リスト】\n'+open.map(s=>'・'+s.name+(s.amount!=null?' '+fmtQ(s.amount,s.unit):'')).join('\n');
+  try{await navigator.clipboard.writeText(t);$('shopOut').hidden=true;toast('コピーしました。LINEやメモに貼れます')}catch(e){const p=$('shopOut');p.textContent=t;p.hidden=false;toast('下の文を選んでコピーしてください')}};
+$('autoShop').onchange=e=>{S.pref.autoShop=e.target.checked;save()};
+
+/* ===== いつも買う量 ===== */
+$('buyUnit').innerHTML=unitOpts('個');
+$('buyName').addEventListener('change',()=>{const n=$('buyName').value.trim();if(!n)return;const b=findBuy(n);if(b&&b.name===n){$('buyAmt').value=b.amount;$('buyUnit').value=b.unit;$('buyMin').value=b.min||''}else $('buyUnit').value=defUnit(n)});
+const renderBuy=()=>{
+  $('buyList').innerHTML=S.buy.length?S.buy.map(b=>`<li><button type="button" class="nm" data-bedit="${esc(b.id)}" aria-label="${esc(b.name)}を直す">${esc(b.name)}</button><span class="age">${esc(fmtQ(b.amount,b.unit))}${b.min>0?'<small>残り'+esc(fmtQ(b.min,b.unit))+'以下で</small>':''}</span><button type="button" class="auto" data-bauto="${esc(b.id)}" aria-pressed="${b.auto!==false}" title="使い切ったら自動で買い物リストへ">${b.auto!==false?'自動':'手動'}</button><button type="button" data-bdel="${esc(b.id)}" aria-label="${esc(b.name)}の設定を消す">✕</button></li>`).join(''):'<li class="empty">まだ決めていません。上で「食材・買う量・単位」を入れて「決める」を押します。</li>';
+  const sug=[...new Set(S.foods.map(f=>f.name))].filter(n=>!findBuy(n)).slice(0,20);
+  $('buySugWrap').hidden=!sug.length;
+  $('buySuggest').innerHTML=sug.map(n=>`<button type="button" class="chip" data-bsug="${esc(n)}">${esc(n)}</button>`).join('');
+};
+$('buyForm').onsubmit=e=>{e.preventDefault();const name=$('buyName').value.trim().slice(0,30),amount=+$('buyAmt').value,unit=$('buyUnit').value,min=Math.max(0,+$('buyMin').value||0);
+  if(!name||!(amount>0))return toast('食材と買う量を入れてください');
+  const ex=S.buy.find(b=>b.name===name);
+  if(ex){Object.assign(ex,{amount,unit,min})}else S.buy.push({id:uid(),name,amount,unit,min,auto:true});
+  for(const s of S.shop)if(!s.done&&same(s.name,name)&&s.amount==null){s.amount=amount;s.unit=unit}
+  $('buyName').value='';$('buyAmt').value='';$('buyMin').value='';save();renderAll(false);toast(name+'：'+fmtQ(amount,unit)+' で決めました')};
+$('buyList').onclick=e=>{
+  const ed=e.target.closest('[data-bedit]');if(ed){const b=S.buy.find(x=>x.id===ed.dataset.bedit);if(b){$('buyName').value=b.name;$('buyAmt').value=b.amount;$('buyUnit').value=b.unit;$('buyMin').value=b.min||'';$('buyAmt').focus()}return}
+  const a=e.target.closest('[data-bauto]');if(a){const b=S.buy.find(x=>x.id===a.dataset.bauto);if(b){b.auto=b.auto===false;save();renderAll(false)}return}
+  const d=e.target.closest('[data-bdel]');if(d){S.buy=S.buy.filter(x=>x.id!==d.dataset.bdel);save();renderAll(false)}};
+$('buySuggest').onclick=e=>{const b=e.target.closest('[data-bsug]');if(!b)return;const n=b.dataset.bsug;$('buyName').value=n;$('buyUnit').value=(S.foods.find(f=>f.name===n)||{}).unit||defUnit(n);$('buyAmt').focus()};
 
 /* ===== 調味料・道具 ===== */
 const togg=(arr,v)=>{const i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else arr.push(v)};
@@ -594,8 +765,8 @@ $('toolForm').onsubmit=e=>{e.preventDefault();const n=addTools(splitNames($('too
 /* ===== 写真から追加（AI） ===== */
 const shrink=file=>new Promise((res,rej)=>{const url=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>b?res(b):rej(),'image/jpeg',.85)};im.onerror=()=>{URL.revokeObjectURL(url);res(file)};im.src=url});
 const PROMPTS={
-  food:'写真に写っている食材（冷蔵庫の中・食卓・買い物袋など）を一覧にしてください。料理名ではなく素材名を、家庭でふつうに呼ぶ短い名前にします（例：豚こま、卵、キャベツ、牛乳、しめじ）。調味料と飲み物は入れない。はっきり見えないもの・自信のないものは入れない。JSONだけで答える：{"items":["卵","キャベツ"]}',
-  receipt:'これはスーパーなどのレシートの写真です。食べ物の品目だけを、家庭でふつうに呼ぶ短い名前にして一覧にしてください（例：「国産豚こま切れ 220g」→「豚こま」、「キッコーマン特選丸大豆」→「しょうゆ」）。日用品・袋・割引・小計・合計・ポイントなどは入れない。商品名やお店の名前は書かない。食材は foods、調味料は seasonings に分ける。JSONだけで答える：{"foods":["豚こま","キャベツ"],"seasonings":["しょうゆ"]}',
+  food:'写真に写っている食材（冷蔵庫の中・食卓・買い物袋など）を一覧にしてください。料理名ではなく素材名を、家庭でふつうに呼ぶ短い名前にします（例：豚こま、卵、キャベツ、牛乳、しめじ）。個数や量が見て分かるときは、名前のあとに半角スペースで付けます（例：「卵 6個」「牛乳 1000ml」）。調味料と飲み物は入れない。はっきり見えないもの・自信のないものは入れない。JSONだけで答える：{"items":["卵","キャベツ"]}',
+  receipt:'これはスーパーなどのレシートの写真です。食べ物の品目だけを、家庭でふつうに呼ぶ短い名前にして一覧にしてください。食材は、量や入り数が書いてあれば名前のあとに半角スペースで付けます（例：「国産豚こま切れ 220g」→「豚こま 220g」、「たまご10個入」→「卵 10個」、「もやし」→「もやし」）。調味料は名前だけにします（例：「特選丸大豆しょうゆ」→「しょうゆ」）。日用品・袋・割引・小計・合計・ポイントなどは入れない。商品名やお店の名前は書かない。食材は foods、調味料は seasonings に分ける。JSONだけで答える：{"foods":["豚こま","キャベツ"],"seasonings":["しょうゆ"]}',
   sea:'写真に写っている調味料を、一般的な短い名前で一覧にしてください（例：しょうゆ、みりん、ごま油、鶏がらスープの素）。商品名やメーカー名は書かない。自信のないものは入れない。JSONだけで答える：{"items":["しょうゆ","みりん"]}',
   tool:'写真に写っている調理器具・キッチン家電を、一般的な短い名前で一覧にしてください（例：フライパン、鍋、電子レンジ、トースター、炊飯器）。商品名やメーカー名は書かない。JSONだけで答える：{"items":["フライパン"]}'
 };
@@ -619,15 +790,17 @@ async function fromPhoto(kind,input){
 const KLABEL={food:'食材',sea:'調味料',tool:'道具'};
 function openSheet(items,title){
   pending=items;$('sheetTitle').textContent=title;
-  $('pickList').innerHTML=items.map((x,i)=>`<li><input type="checkbox" id="pk${i}" checked aria-label="追加する"><input type="text" id="pn${i}" value="${esc(x.n)}" aria-label="${KLABEL[x.k]}の名前"></li>`).join('')+(items.some(x=>x.k==='sea')&&items.some(x=>x.k==='food')?'<li class="note" style="display:block">食材は冷蔵庫に、調味料は調味料に入ります。</li>':'');
+  $('pickList').innerHTML=items.map((x,i)=>{if(x.k!=='food')return `<li><input type="checkbox" id="pk${i}" checked aria-label="追加する"><input type="text" id="pn${i}" value="${esc(x.n)}" aria-label="${KLABEL[x.k]}の名前"></li>`;
+    const p=parseItem(x.n),b=findBuy(p.name),q=p.qty??(b?b.amount:''),u=p.qty!=null?(p.unit||defUnit(p.name)):(b?b.unit:defUnit(p.name));
+    return `<li class="f"><input type="checkbox" id="pk${i}" checked aria-label="追加する"><input type="text" id="pn${i}" value="${esc(p.name)}" aria-label="食材の名前"><input type="number" id="pq${i}" min="0" step="any" inputmode="decimal" value="${esc(q)}" placeholder="量" aria-label="量"><select id="pu${i}" aria-label="単位">${unitOpts(u)}</select></li>`}).join('')+(items.some(x=>x.k==='sea')&&items.some(x=>x.k==='food')?'<li class="note" style="display:block">食材は冷蔵庫に、調味料は調味料に入ります。</li>':'');
   $('sheet').hidden=false;$('pickOk').focus();
 }
 const closeSheet=()=>{$('sheet').hidden=true;pending=null};
 $('pickNo').onclick=closeSheet;
 $('sheet').addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 $('pickOk').onclick=()=>{if(!pending)return;const g={food:[],sea:[],tool:[]};
-  pending.forEach((x,i)=>{if($('pk'+i).checked)g[x.k].push($('pn'+i).value)});
-  const n=addFoods(g.food)+addSea(g.sea)+addTools(g.tool);closeSheet();toast(n?n+'個を追加しました':'追加するものはありませんでした')};
+  pending.forEach((x,i)=>{if(!$('pk'+i).checked)return;if(x.k==='food'){const q=$('pq'+i).value.trim();g.food.push({name:$('pn'+i).value,qty:q===''?null:+q,unit:$('pu'+i).value})}else g[x.k].push($('pn'+i).value)});
+  const nf=addFoods(g.food),rm=lastShopRemoved,n=nf+addSea(g.sea)+addTools(g.tool);closeSheet();toast(n?n+'個を追加しました'+(rm?'（買い物リストから'+rm+'品消しました）':''):'追加するものはありませんでした')};
 $('phFood').onchange=e=>fromPhoto('food',e.target);
 $('phReceipt').onchange=e=>fromPhoto('receipt',e.target);
 $('phSea').onchange=e=>fromPhoto('sea',e.target);
@@ -648,10 +821,12 @@ $('imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
   try{const d=JSON.parse(await f.text());if(!d||d.app!=='reizouko-gohan'||!d.data)throw 0;const v=d.data;
     const strs=a=>(Array.isArray(a)?a:[]).filter(x=>typeof x==='string').map(x=>x.slice(0,30));
     S={...fresh(),setup:true,
-      foods:(Array.isArray(v.foods)?v.foods:[]).filter(x=>x&&typeof x.name==='string').map(x=>({id:String(x.id||uid()),name:x.name.slice(0,30),added:/^\d{4}-\d{2}-\d{2}$/.test(x.added)?x.added:today()})),
+      foods:(Array.isArray(v.foods)?v.foods:[]).filter(x=>x&&typeof x.name==='string').map(x=>({id:String(x.id||uid()),name:x.name.slice(0,30),added:/^\d{4}-\d{2}-\d{2}$/.test(x.added)?x.added:today(),qty:num0(x.qty)>0?num0(x.qty):null,unit:UNITS.includes(x.unit)?x.unit:defUnit(x.name)})),
+      buy:(Array.isArray(v.buy)?v.buy:[]).filter(x=>x&&typeof x.name==='string'&&num0(x.amount)>0).map(x=>({id:String(x.id||uid()),name:x.name.slice(0,30),amount:num0(x.amount),unit:UNITS.includes(x.unit)?x.unit:'個',min:Math.max(0,num0(x.min)),auto:x.auto!==false})),
+      shop:(Array.isArray(v.shop)?v.shop:[]).filter(x=>x&&typeof x.name==='string').map(x=>({id:String(x.id||uid()),name:x.name.slice(0,30),amount:num0(x.amount)>0?num0(x.amount):null,unit:UNITS.includes(x.unit)?x.unit:defUnit(x.name),done:!!x.done,from:x.from==='auto'?'auto':'hand'})),
       sea:strs(v.sea),seaCustom:strs(v.seaCustom),tools:strs(v.tools),toolCustom:strs(v.toolCustom),
       hist:(Array.isArray(v.hist)?v.hist:[]).filter(h=>h&&typeof h.title==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(h.at)).map(h=>({at:h.at,title:h.title.slice(0,60),n:num0(h.n)||1,kcal:Math.round(num0(h.kcal))})),
-      pref:{...fresh().pref,...(v.pref&&typeof v.pref==='object'?{n:Math.min(8,Math.max(1,num0(v.pref.n)||2)),time:TIMES.includes(+v.pref.time)?+v.pref.time:30,mood:MOODS.includes(v.pref.mood)?v.pref.mood:'おまかせ',genre:GENRES.includes(v.pref.genre)?v.pref.genre:'こだわらない',strict:v.pref.strict!==false,ai:v.pref.ai!==false}:{})}};
+      pref:{...fresh().pref,...(v.pref&&typeof v.pref==='object'?{n:Math.min(8,Math.max(1,num0(v.pref.n)||2)),time:TIMES.includes(+v.pref.time)?+v.pref.time:30,mood:MOODS.includes(v.pref.mood)?v.pref.mood:'おまかせ',genre:GENRES.includes(v.pref.genre)?v.pref.genre:'こだわらない',strict:v.pref.strict!==false,ai:v.pref.ai!==false,autoShop:v.pref.autoShop!==false}:{})}};
     save();renderAll(true);toast('読み込みました')}catch(err){toast('このファイルは読み込めません')}};
 let wipeArm=false;
 $('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').textContent='もう一度押すと全部消えます';setTimeout(()=>{wipeArm=false;$('wipe').textContent='はじめからやり直す'},3000);return}
@@ -659,7 +834,7 @@ $('wipe').onclick=()=>{if(!wipeArm){wipeArm=true;$('wipe').textContent='もう�
 
 /* ===== 画面の切りかえ・はじめの登録 ===== */
 let tab='make',step='foods';
-const show=t=>{tab=t;for(const p of ['make','foods','sea','log'])$('p-'+p).hidden=p!==t;
+const show=t=>{tab=t;for(const p of ['make','foods','shop','sea','log'])$('p-'+p).hidden=p!==t;
   document.querySelectorAll('#tabs [data-t]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===t)))};
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)show(b.dataset.t)};
 const setStep=s=>{step=s;document.querySelectorAll('#steps [data-s]').forEach(x=>x.classList.toggle('on',x.dataset.s===s));
@@ -672,7 +847,7 @@ $('next2').onclick=()=>setStep('tools');
 $('next3').onclick=()=>{S.setup=true;save();renderAll(true);show('make');toast('登録しました。人数と時間と気分を選んでください')};
 function renderAll(full){
   $('counts').textContent=`食材 ${S.foods.length}・調味料 ${S.sea.length+S.seaCustom.length}・道具 ${S.tools.length+S.toolCustom.length}`;
-  renderFoods();renderSea();renderLog();
+  renderFoods();renderShop();renderBuy();renderSea();renderLog();
   if(full){
     renderCond();
     const setup=!S.setup;
@@ -680,6 +855,9 @@ function renderAll(full){
     if(setup)setStep('foods');else{$('next1').hidden=$('next2').hidden=$('next3').hidden=true;$('seaBox').hidden=$('toolBox').hidden=false;show(tab)}
   }
 }
+/* 前の版のデータ（量なし）をそろえる */
+for(const f of S.foods){if(!('qty' in f))f.qty=null;if(!UNITS.includes(f.unit))f.unit=defUnit(f.name)}
+if(!Array.isArray(S.buy))S.buy=[];if(!Array.isArray(S.shop))S.shop=[];
 applyAi();
 renderAll(true);
 }
