@@ -421,7 +421,7 @@ const localSuggest=(shift=0)=>{
    claude.ai で開いたとき：claude.use('sample')（見ている人の Claude で動く）
    公開版（GitHub Pages）：AI中継（Cloudflare Workers、_server/reizouko-worker.js）。鍵は中継の中にあり、このページには無い。
    AI_URL が空なら、公開版はAIなし（アプリ内レシピ）で動く。 */
-const AI_URL='';
+const AI_URL='https://reizouko-ai.annowa.workers.dev/';
 const sampleP=window.claude?.use?window.claude.use('sample').catch(()=>null):Promise.resolve(null);
 let sample=null,imgOk=false,aiMode=null;
 sampleP.then(async s=>{sample=s;
