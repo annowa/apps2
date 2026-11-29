@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>1日1アプリ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--sub:light-dark(#666,#9a9a9a);--rule:light-dark(#ddd,#2c2c2c)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-left,0px)) 48px}
+header{border-top:8px solid var(--ink);padding-top:12px;margin-bottom:18px}
+h1{font:900 clamp(28px,6vw,40px)/1.1 "Noto Sans JP",sans-serif;margin:0}
+p{color:var(--sub);margin:6px 0 0}
+ol{list-style:none;margin:0;padding:0;border-top:3px solid var(--ink)}
+li{border-bottom:1px solid var(--rule)}
+a{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:4px 12px;align-items:baseline;padding:14px 4px;min-height:64px;color:inherit;text-decoration:none}
+a:hover b,a:focus-visible b{text-decoration:underline}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.no{font:800 22px/1 "Archivo",sans-serif;font-stretch:112%;font-variant-numeric:tabular-nums;color:var(--sub);grid-row:span 2}
+b{font-weight:900;font-size:18px}
+small{color:var(--sub);font-size:14px}
+</style>
+<div class="wrap">
+  <header>
+    <h1>1日1アプリ</h1>
+    <p>毎日ひとつ作っている、小さな道具の一覧です。記録はそれぞれの端末の中だけに残ります。</p>
+  </header>
+  <ol>
+    <li><a href="01_kaden-counter/"><span class="no">01</span><b>架電カウンター</b><small>テレアポの結果をワンタップで記録</small></a></li>
+    <li><a href="02_gaiheki-mitsumori/"><span class="no">02</span><b>外壁塗装 かんたん見積もり</b><small>外壁塗装の費用の目安がすぐ分かる</small></a></li>
+    <li><a href="03_toushi-kotoba-quiz/"><span class="no">03</span><b>投資ことばクイズ</b><small>中学生でも分かる投資の言葉の4択クイズ</small></a></li>
+    <li><a href="04_mainichi-hanko/"><span class="no">04</span><b>まいにちハンコ</b><small>続けたい習慣に毎日ハンコを押す</small></a></li>
+    <li><a href="05_reizouko-gohan/"><span class="no">05</span><b>冷蔵庫ごはん</b><small>家にある食材で、人数と時間と気分に合うレシピを出す</small></a></li>
+    <li><a href="06_anki-goal/"><span class="no">06</span><b>暗記ゴール</b><small>本番の日までに、台本や単語を覚えきるための予定と練習</small></a></li>
+    <li><a href="07_kaji-goyomi/"><span class="no">07</span><b>家事ごよみ</b><small>家事を「次にやる日」が近い順に並べて、やったらワンタップで記録</small></a></li>
+  </ol>
+</div>

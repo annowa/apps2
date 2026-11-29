@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>家事ごよみ</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b7a75">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="家事ごよみ">
+<!-- /PWA -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 家の「そろそろ」を教えてくれる、きっぱりした掲示板
+   IDEA: 回覧板・当番表 — 次にやる日が近い順に並ぶ
+   COLOUR and TYPE: 白・黒・青緑 #0b7a75・注意の朱 / Archivo 800 + Noto Sans JP
+   LAYOUT: 上に今日の数字、中央に家事のカード（近い順）、下に追加・書き出し */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0e1110);--ink:light-dark(#111,#f1f3f2);--sub:light-dark(#5f6664,#9aa3a0);
+  --line:light-dark(#111,#e9eeec);--rule:light-dark(#d6dbd9,#2c3331);--soft:light-dark(#f1f4f3,#181d1c);
+  --tl:light-dark(#0b7a75,#3cc4bb);--tlSoft:light-dark(#dcefed,#13302e);
+  --red:light-dark(#d23a1e,#ff7a5c);--redSoft:light-dark(#fbe3dc,#3a1d16);
+  --amb:light-dark(#a86a00,#f0b545)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:22px}
+.num{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+header{border-top:8px solid var(--tl);padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
+h1{font:900 clamp(28px,6vw,40px)/1.05 "Noto Sans JP",sans-serif;margin:0;letter-spacing:.02em}
+h1 span{color:var(--tl)}
+.date{color:var(--sub);font-weight:700;font-size:15px}
+h2{font:900 18px/1.3 "Noto Sans JP",sans-serif;margin:0 0 10px;display:flex;align-items:baseline;gap:8px}
+h2 small{font-weight:700;font-size:13px;color:var(--sub)}
+.hint{color:var(--sub);font-size:13px;margin:0}
+/* 今日の数字 */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:3px solid var(--line);border-bottom:3px solid var(--line)}
+.stats div{padding:8px 10px;border-left:1px solid var(--line)}
+.stats div:first-child{border-left:0;padding-left:0}
+.stats b{display:block;font-size:clamp(34px,9vw,52px);line-height:1}
+.stats span{font-size:13px;color:var(--sub);font-weight:700}
+.stats .r b{color:var(--red)}
+.stats .t b{color:var(--tl)}
+/* 場所のしぼりこみ */
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;padding:0 14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* 家事カード */
+.group{display:flex;flex-direction:column;gap:10px}
+.group+.group{margin-top:18px}
+.gh{font-weight:900;font-size:14px;display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--line);padding-bottom:4px}
+.gh .dot{width:10px;height:10px;border-radius:50%;background:var(--sub)}
+.gh.over .dot{background:var(--red)}.gh.soon .dot{background:var(--amb)}.gh.later .dot{background:var(--tl)}.gh.done .dot{background:var(--tl)}
+.card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;border:2px solid var(--line);background:var(--bg);padding:12px 12px 12px 14px;position:relative}
+.card.over{border-left:10px solid var(--red)}
+.card.soon{border-left:10px solid var(--amb)}
+.card.later{border-left:10px solid var(--tl)}
+.card.today{border-left:10px solid var(--tl);background:var(--tlSoft)}
+.card .nm{font-weight:900;font-size:18px;line-height:1.35;overflow-wrap:anywhere}
+.card .pl{display:inline-block;font-size:12px;font-weight:700;border:1.5px solid var(--rule);color:var(--sub);padding:0 6px;margin-left:6px;vertical-align:2px}
+.card .meta{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:13px;color:var(--sub);font-weight:700;margin-top:2px}
+.card .due{color:var(--ink)}
+.card.over .due{color:var(--red)}
+.card.soon .due{color:var(--amb)}
+.bar{height:6px;background:var(--soft);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--tl);width:calc(var(--p)*1%)}
+.card.over .bar i{background:var(--red)}.card.soon .bar i{background:var(--amb)}
+.do{font:900 16px "Noto Sans JP",sans-serif;min-width:88px;min-height:56px;padding:0 14px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+.do.undo{background:var(--bg);color:var(--ink);border:2px solid var(--line);font-size:14px}
+.do:active{transform:scale(.97)}
+@keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
+.card.just{animation:pop .3s ease-out}
+.empty{border:2px dashed var(--rule);padding:18px;text-align:center;color:var(--sub);font-weight:700}
+/* 7日間 */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.week div{border:2px solid var(--rule);padding:6px 0}
+.week div.t{border-color:var(--line)}
+.week .wd{font-size:12px;color:var(--sub);font-weight:700}
+.week .wd.sun{color:var(--red)}
+.week b{display:block;font-size:22px;line-height:1.1}
+.week b.z{color:var(--rule)}
+/* 設定 */
+details{border:2px solid var(--line);padding:2px 14px}
+summary{cursor:pointer;font-weight:900;min-height:48px;display:flex;align-items:center}
+.form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:6px 0 14px}
+.form label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--sub)}
+.form .full{grid-column:1/-1}
+input,select{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--rule);border-radius:0;padding:10px 12px;width:100%;min-height:48px}
+.every{display:flex;gap:6px;flex-wrap:wrap}
+.every button{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;min-width:56px;padding:0 10px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.every button[aria-pressed=true]{border-color:var(--tl);background:var(--tl);color:#fff}
+.pbtn{font:900 16px "Noto Sans JP",sans-serif;min-height:52px;border:0;background:var(--tl);color:#fff;cursor:pointer}
+.sbtn{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;min-width:44px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.sbtn.warn{color:var(--red);border-color:var(--red)}
+.sbtn.armed{background:var(--red);color:#fff}
+.elist{display:flex;flex-direction:column}
+.er{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;border-bottom:1px solid var(--rule);padding:8px 0}
+.er .n{font-weight:700;overflow-wrap:anywhere}
+.er small{display:block;color:var(--sub);font-weight:500;font-size:12px}
+.back{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:4px 0 10px}
+.back label input{position:absolute;opacity:0;width:1px;height:1px}
+.back label:focus-within{outline:3px solid var(--tl);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion: reduce){.card.just{animation:none}.toast{transition:none}.do:active{transform:none}}
+@media (max-width:420px){.form{grid-template-columns:minmax(0,1fr)}.do{min-width:76px}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>家事<span>ごよみ</span></h1>
+    <span class="date" id="dateLbl"></span>
+  </header>
+
+  <section class="stats" aria-label="今日の数字">
+    <div class="r"><b class="num" id="stOver">0</b><span>今日まで・過ぎた</span></div>
+    <div><b class="num" id="stSoon">0</b><span>3日以内</span></div>
+    <div class="t"><b class="num" id="stDone">0</b><span>今日やった</span></div>
+  </section>
+
+  <section aria-label="場所でしぼる"><div class="chips" id="chips"></div></section>
+
+  <section id="board" aria-live="polite"></section>
+
+  <section aria-label="この7日間">
+    <h2>この7日間 <small>やった家事の数</small></h2>
+    <div class="week" id="week"></div>
+  </section>
+
+  <details id="addBox">
+    <summary id="addSum">家事を追加する</summary>
+    <form class="form" id="form">
+      <label class="full">家事の名前<input id="fName" maxlength="30" required placeholder="例：お風呂の排水口"></label>
+      <label>場所<input id="fPlace" maxlength="12" list="places" placeholder="例：お風呂"></label>
+      <label>前回やった日<input id="fLast" type="date"></label>
+      <datalist id="places"></datalist>
+      <div class="full"><span class="hint" style="font-weight:700">何日ごとにやる？</span>
+        <div class="every" id="fEvery" style="margin-top:6px"></div>
+      </div>
+      <label>日数を直接入れる<input id="fDays" type="number" min="1" max="365" value="7" inputmode="numeric"></label>
+      <span></span>
+      <button class="pbtn" type="submit" id="fSubmit">追加する</button>
+      <button class="sbtn" type="button" id="fCancel" hidden>直すのをやめる</button>
+    </form>
+  </details>
+
+  <details>
+    <summary>家事の一覧を直す・消す</summary>
+    <div class="elist" id="elist"></div>
+    <p class="hint" style="padding:8px 0 12px">「消す」は2回押すと消えます。</p>
+  </details>
+
+  <details>
+    <summary>記録の書き出し・読み込み</summary>
+    <div class="back">
+      <button type="button" class="sbtn" id="exp">記録を書き出す</button>
+      <label class="sbtn">記録を読み込む<input type="file" id="imp" accept="application/json,.json"></label>
+      <button type="button" class="sbtn warn" id="wipe">全部消す</button>
+    </div>
+    <p class="hint" style="padding-bottom:12px">記録はこの端末のブラウザの中だけにあり、外へは送りません。機種変更の前に書き出しておくと、読み込んで続きから使えます（同じ家事は新しい日付のほうを残します）。</p>
+  </details>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* PWA：自前の置き場（GitHub Pagesなど）でだけ service worker を登録。claude.ai のArtifactの中では何もしない */
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const WD='日月火水木金土';
+const KEY='kaji-goyomi:v1';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5); /* b - a（日） */
+const isDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EVERY=[1,2,3,7,14,30,90,180];
+const everyTxt=n=>n===1?'毎日':n===7?'毎週':n===14?'2週ごと':n===30?'月1回':n===90?'3か月ごと':n===180?'半年ごと':n+'日ごと';
+const HIST_MAX=60;
+
+let TODAY=ymd(new Date());
+/* はじめて開いたときの例。自由に書きかえ・削除できます */
+const sample=()=>({chores:[
+  {id:'c1',name:'洗濯',place:'洗面所',every:1,last:addDays(TODAY,-1),hist:[addDays(TODAY,-1)]},
+  {id:'c2',name:'掃除機をかける',place:'部屋',every:3,last:addDays(TODAY,-2),hist:[addDays(TODAY,-2)]},
+  {id:'c3',name:'シーツを洗う',place:'寝室',every:7,last:addDays(TODAY,-9),hist:[addDays(TODAY,-9)]},
+  {id:'c4',name:'お風呂の排水口',place:'お風呂',every:7,last:addDays(TODAY,-4),hist:[addDays(TODAY,-4)]},
+  {id:'c5',name:'冷蔵庫の中を拭く',place:'キッチン',every:30,last:addDays(TODAY,-20),hist:[addDays(TODAY,-20)]},
+  {id:'c6',name:'換気扇のフィルター',place:'キッチン',every:90,last:null,hist:[]}
+]});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+if(!S||!Array.isArray(S.chores))S=sample();
+let saveOk=true;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));saveOk=true}catch(e){saveOk=false;toast('このブラウザでは記録を残せません')}};
+const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),1800)};
+
+let place='', justId=null;
+/* 残り日数：0以下＝今日やる／過ぎた。まだ一度もない家事は今日やる扱い */
+const left=c=>c.last?diff(TODAY,addDays(c.last,c.every)):0;
+const kind=c=>{if(c.last===TODAY)return 'today';const l=left(c);return l<=0?'over':l<=3?'soon':'later'};
+const dueTxt=c=>{if(c.last===TODAY)return '今日やった';if(!c.last)return 'まだ記録なし';const l=left(c);return l<0?`${-l}日すぎ`:l===0?'今日やる日':l===1?'あしたやる日':`あと${l}日`};
+const lastTxt=c=>{if(!c.last)return '';const d=diff(c.last,TODAY);return d===0?'前回：今日':d===1?'前回：きのう':`前回：${d}日前`};
+
+const card=c=>{const k=kind(c);
+  const p=c.last?Math.min(100,Math.max(4,Math.round(diff(c.last,TODAY)/c.every*100))):100;
+  const btn=c.last===TODAY&&c.hist[c.hist.length-1]===TODAY
+    ?`<button type="button" class="do undo" data-undo="${c.id}" aria-label="${esc(c.name)}の今日の記録を取り消す">取り消す</button>`
+    :`<button type="button" class="do" data-do="${c.id}" aria-label="${esc(c.name)}をやった">やった</button>`;
+  return `<div class="card ${k} ${c.id===justId?'just':''}"><div><div class="nm">${esc(c.name)}${c.place?`<span class="pl">${esc(c.place)}</span>`:''}</div>
+    <div class="meta"><span class="due">${dueTxt(c)}</span><span>${everyTxt(c.every)}</span>${lastTxt(c)&&c.last!==TODAY?`<span>${lastTxt(c)}</span>`:''}</div>
+    ${k==='today'?'':`<div class="bar" aria-hidden="true"><i style="--p:${p}"></i></div>`}</div>${btn}</div>`};
+
+const renderBoard=()=>{
+  const list=S.chores.filter(c=>!place||c.place===place);
+  if(!S.chores.length){$('board').innerHTML='<div class="empty">家事がまだありません。下の「家事を追加する」から入れてください。</div>';return}
+  const sorted=[...list].sort((a,b)=>left(a)-left(b)||a.every-b.every);
+  const G=[['over','今日やる・過ぎている'],['soon','3日以内'],['later','まだ先'],['today','今日やった']];
+  let html='';
+  for(const [k,t] of G){const items=sorted.filter(c=>kind(c)===k);if(!items.length)continue;
+    html+=`<div class="group"><div class="gh ${k==='today'?'done':k}"><span class="dot"></span>${t}<span class="num" style="margin-left:auto">${items.length}</span></div>${items.map(card).join('')}</div>`}
+  $('board').innerHTML=html||'<div class="empty">この場所の家事はありません。</div>';
+  justId=null;
+};
+const renderStats=()=>{
+  $('stOver').textContent=S.chores.filter(c=>kind(c)==='over').length;
+  $('stSoon').textContent=S.chores.filter(c=>kind(c)==='soon').length;
+  $('stDone').textContent=S.chores.filter(c=>c.hist.includes(TODAY)).length;
+};
+const places=()=>[...new Set(S.chores.map(c=>c.place).filter(Boolean))];
+const renderChips=()=>{
+  const ps=places();if(place&&!ps.includes(place))place='';
+  $('chips').innerHTML=ps.length<2?'':['',...ps].map(p=>`<button type="button" data-pl="${esc(p)}" aria-pressed="${p===place}">${p?esc(p):'すべて'}</button>`).join('');
+  $('places').innerHTML=['キッチン','お風呂','トイレ','洗面所','部屋','寝室','玄関','ベランダ',...ps].filter((v,i,a)=>a.indexOf(v)===i).map(p=>`<option value="${esc(p)}">`).join('');
+};
+const renderWeek=()=>{
+  let html='';
+  for(let i=6;i>=0;i--){const d=addDays(TODAY,-i),dt=parse(d);let n=0;for(const c of S.chores)for(const h of c.hist)if(h===d)n++;
+    html+=`<div class="${i?'':'t'}"><span class="wd ${dt.getDay()===0?'sun':''}">${i?WD[dt.getDay()]:'今日'}</span><b class="num ${n?'':'z'}">${n}</b></div>`}
+  $('week').innerHTML=html;
+};
+const renderEdit=()=>{
+  $('elist').innerHTML=S.chores.length?S.chores.map(c=>`<div class="er"><span class="n">${esc(c.name)}<small>${c.place?esc(c.place)+'・':''}${everyTxt(c.every)}・${c.last?'前回 '+c.last.slice(5).replace('-','/'):'記録なし'}</small></span><button type="button" class="sbtn" data-ed="${c.id}">直す</button><button type="button" class="sbtn warn ${delArmed===c.id?'armed':''}" data-del="${c.id}">${delArmed===c.id?'もう一度で削除':'消す'}</button></div>`).join(''):'<p class="hint" style="padding:8px 0">家事はまだありません。</p>';
+};
+const render=()=>{
+  const t=parse(TODAY);$('dateLbl').textContent=`${t.getMonth()+1}月${t.getDate()}日（${WD[t.getDay()]}）`;
+  renderStats();renderChips();renderBoard();renderWeek();renderEdit();
+};
+
+/* やった・取り消す */
+$('board').addEventListener('click',e=>{
+  const d=e.target.closest('[data-do]'),u=e.target.closest('[data-undo]');
+  if(d){const c=S.chores.find(x=>x.id===d.dataset.do);if(!c)return;
+    c.prev=c.last;c.last=TODAY;if(c.hist[c.hist.length-1]!==TODAY)c.hist.push(TODAY);c.hist=c.hist.slice(-HIST_MAX);
+    justId=c.id;save();render();toast(`${c.name}：おつかれさま！ 次は${c.every===1?'あした':c.every+'日後'}`)}
+  if(u){const c=S.chores.find(x=>x.id===u.dataset.undo);if(!c)return;
+    if(c.hist[c.hist.length-1]===TODAY)c.hist.pop();
+    c.last=isDay(c.prev)&&c.prev!==TODAY?c.prev:(c.hist[c.hist.length-1]||null);delete c.prev;
+    save();render();toast('取り消しました')}
+});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;place=b.dataset.pl;render()});
+
+/* 追加・直す */
+let editing=null,every=7,delArmed=null;
+const renderEvery=()=>{$('fEvery').innerHTML=EVERY.map(n=>`<button type="button" data-ev="${n}" aria-pressed="${n===every}">${everyTxt(n)}</button>`).join('');$('fDays').value=every};
+$('fEvery').addEventListener('click',e=>{const b=e.target.closest('[data-ev]');if(!b)return;every=+b.dataset.ev;renderEvery()});
+$('fDays').addEventListener('input',()=>{const v=Math.round(+$('fDays').value);if(v>=1&&v<=365){every=v;for(const b of $('fEvery').children)b.setAttribute('aria-pressed',+b.dataset.ev===v)}});
+const resetForm=()=>{editing=null;every=7;$('fName').value='';$('fPlace').value='';$('fLast').value='';$('fLast').max=TODAY;$('fSubmit').textContent='追加する';$('addSum').textContent='家事を追加する';$('fCancel').hidden=true;renderEvery()};
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const name=$('fName').value.trim().slice(0,30);if(!name)return;
+  const pl=$('fPlace').value.trim().slice(0,12);
+  let last=$('fLast').value;if(!isDay(last)||last>TODAY)last=null;
+  const ev=Math.min(365,Math.max(1,Math.round(+$('fDays').value||every)));
+  if(editing){const c=S.chores.find(x=>x.id===editing);if(c){Object.assign(c,{name,place:pl,every:ev});if(last!==c.last){c.last=last;delete c.prev;if(last&&!c.hist.includes(last)){c.hist.push(last);c.hist.sort();c.hist=c.hist.slice(-HIST_MAX)}}}toast('直しました')}
+  else{S.chores.push({id:uid(),name,place:pl,every:ev,last,hist:last?[last]:[]});toast('追加しました')}
+  save();resetForm();render();
+});
+$('fCancel').addEventListener('click',()=>{resetForm()});
+$('elist').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-ed]'),del=e.target.closest('[data-del]');
+  if(ed){const c=S.chores.find(x=>x.id===ed.dataset.ed);if(!c)return;editing=c.id;every=c.every;
+    $('fName').value=c.name;$('fPlace').value=c.place||'';$('fLast').value=c.last||'';renderEvery();
+    $('fSubmit').textContent='この内容で直す';$('addSum').textContent='家事を直す';$('fCancel').hidden=false;
+    $('addBox').open=true;$('fName').focus();$('addBox').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+  if(del){const id=del.dataset.del;
+    if(delArmed!==id){delArmed=id;renderEdit();setTimeout(()=>{if(delArmed===id){delArmed=null;renderEdit()}},3000);return}
+    S.chores=S.chores.filter(x=>x.id!==id);delArmed=null;if(editing===id)resetForm();save();render();toast('削除しました')}
+});
+
+/* 書き出し・読み込み・全部消す */
+$('exp').addEventListener('click',()=>{
+  const body=JSON.stringify({app:'kaji-goyomi',v:1,at:new Date().toISOString(),data:{chores:S.chores.map(({prev,...c})=>c)}},null,1);
+  const url=URL.createObjectURL(new Blob([body],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='kaji-goyomi-'+TODAY+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('書き出しました');
+});
+$('imp').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());const d=j&&j.app==='kaji-goyomi'&&j.data;
+    if(!d||!Array.isArray(d.chores))throw 0;
+    let add=0,upd=0;
+    for(const x of d.chores){
+      if(!x||typeof x.id!=='string'||typeof x.name!=='string')continue;
+      const hist=(Array.isArray(x.hist)?x.hist:[]).filter(h=>isDay(h)&&h<=TODAY);
+      const c={id:x.id.slice(0,40),name:x.name.trim().slice(0,30)||'家事',place:typeof x.place==='string'?x.place.slice(0,12):'',every:Math.min(365,Math.max(1,Math.round(+x.every)||7)),last:isDay(x.last)&&x.last<=TODAY?x.last:null,hist};
+      const cur=S.chores.find(y=>y.id===c.id);
+      if(!cur){c.hist=[...new Set(c.hist)].sort().slice(-HIST_MAX);S.chores.push(c);add++;continue}
+      cur.hist=[...new Set([...cur.hist,...c.hist])].sort().slice(-HIST_MAX);
+      if(c.last&&(!cur.last||c.last>cur.last)){cur.last=c.last;delete cur.prev}
+      upd++;
+    }
+    save();render();toast(`読み込みました（追加${add}・まとめ${upd}）`);
+  }catch(err){toast('このファイルは読み込めません')}
+});
+let wipeArmed=false;
+$('wipe').addEventListener('click',()=>{
+  if(!wipeArmed){wipeArmed=true;$('wipe').textContent='もう一度で全部消す';$('wipe').classList.add('armed');setTimeout(()=>{wipeArmed=false;$('wipe').textContent='全部消す';$('wipe').classList.remove('armed')},3000);return}
+  wipeArmed=false;S={chores:[]};save();resetForm();render();$('wipe').textContent='全部消す';$('wipe').classList.remove('armed');toast('全部消しました');
+});
+
+resetForm();render();
+/* 日付が変わったら今日に合わせる */
+const tick=()=>{const t=ymd(new Date());if(t!==TODAY){TODAY=t;$('fLast').max=t;render()}};
+setInterval(tick,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+}
+</script>
