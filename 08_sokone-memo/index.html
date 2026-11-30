@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>底値メモ</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#d9480f">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="底値メモ">
+<!-- /PWA -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 売り場で「どっちが得？」に即答する、値札みたいな計算板
+   IDEA: スーパーの値札・チラシ — 1単位あたりの値段を大きく、いちばん安いものに朱の札
+   COLOUR and TYPE: 白・黒・朱橙 #d9480f / Archivo 800 + Noto Sans JP
+   LAYOUT: 上に「くらべる」（2〜4品）、中に底値リスト、下に手で記録・書き出し */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#100e0d);--ink:light-dark(#111,#f3f1ef);--sub:light-dark(#62605d,#a39f9b);
+  --line:light-dark(#111,#ece8e4);--rule:light-dark(#dad6d2,#33302d);--soft:light-dark(#f6f3f0,#1b1816);
+  --or:light-dark(#d9480f,#ff8a50);--orSoft:light-dark(#fde8dc,#3a1f12);
+  --gr:light-dark(#1f7a3a,#5fd283);--red:light-dark(#c42b1c,#ff6b5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:24px}
+.num{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+header{border-top:8px solid var(--or);padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
+h1{font:900 clamp(28px,6vw,40px)/1.05 "Noto Sans JP",sans-serif;margin:0;letter-spacing:.02em}
+h1 span{color:var(--or)}
+.date{color:var(--sub);font-weight:700;font-size:15px}
+h2{font:900 20px/1.3 "Noto Sans JP",sans-serif;margin:0 0 10px;display:flex;flex-wrap:wrap;white-space:nowrap;align-items:baseline;gap:8px;border-bottom:3px solid var(--line);padding-bottom:6px}
+h2 small{white-space:normal;font-weight:700;font-size:13px;color:var(--sub)}
+.hint{color:var(--sub);font-size:13px;margin:0}
+label.f{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--sub)}
+input,select{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--rule);border-radius:0;padding:10px 12px;width:100%;min-height:48px}
+input.num{font-size:20px;padding:8px 10px}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.seg button{font:700 15px "Noto Sans JP",sans-serif;min-height:44px;min-width:52px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.seg .lb{align-self:center;font-size:13px;font-weight:700;color:var(--sub);margin-right:2px}
+/* くらべる札 */
+.rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.tag{border:2px solid var(--line);padding:10px 12px 12px;position:relative;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.tag.win{border:4px solid var(--or);padding:8px 10px 10px;background:var(--orSoft)}
+.tag .hd{display:flex;align-items:center;gap:8px;min-height:28px}
+.tag .ab{font:800 18px/1 "Archivo",sans-serif;width:28px;height:28px;display:grid;place-items:center;background:var(--ink);color:var(--bg)}
+.tag.win .ab{background:var(--or);color:#fff}
+.tag .badge{font-weight:900;font-size:13px;color:#fff;background:var(--or);padding:2px 8px}
+.tag .rm{margin-left:auto}
+.tag .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.7fr);gap:6px}
+.tag .in label{font-size:12px}
+.tag .res{border-top:2px dashed var(--rule);padding-top:6px;min-height:58px}
+.tag .res small{display:block;font-size:12px;font-weight:700;color:var(--sub)}
+.tag .res b{font-size:clamp(26px,7vw,34px);line-height:1.1}
+.tag .res .more{font-weight:900;font-size:14px;color:var(--red)}
+.tag .res .none{color:var(--sub);font-weight:700;font-size:14px}
+.verdict{margin-top:12px;border:2px solid var(--line);padding:12px 14px;font-weight:700}
+.verdict b{font-size:18px}
+.verdict.good{border-color:var(--gr)}.verdict.good b{color:var(--gr)}
+.verdict.bad b{color:var(--red)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:end}
+.acts .store{flex:1 1 160px}
+.pbtn{font:900 16px "Noto Sans JP",sans-serif;min-height:52px;padding:0 18px;border:0;background:var(--or);color:#fff;cursor:pointer}
+.pbtn:disabled{opacity:.4;cursor:default}
+.sbtn{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;min-width:44px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.sbtn.warn{color:var(--red);border-color:var(--red)}
+.sbtn.armed{background:var(--red);color:#fff}
+/* 底値リスト */
+.list{display:flex;flex-direction:column;gap:8px}
+.item{border:2px solid var(--line)}
+.item .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px}
+.item .nm{font-weight:900;font-size:18px;overflow-wrap:anywhere}
+.item .meta{font-size:13px;color:var(--sub);font-weight:700;display:flex;gap:2px 10px;flex-wrap:wrap}
+.item .bp{text-align:right}
+.item .bp small{display:block;font-size:12px;color:var(--sub);font-weight:700}
+.item .bp b{font-size:26px;line-height:1.1;color:var(--or)}
+.item .ops{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 10px}
+.hist{border-top:1px solid var(--rule);padding:6px 12px 10px;display:none}
+.item.open .hist{display:block}
+.hr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.hr:last-child{border-bottom:0}
+.hr .u{font-weight:800}
+.hr.best .u{color:var(--or)}
+.hr small{display:block;color:var(--sub);font-size:12px}
+.empty{border:2px dashed var(--rule);padding:18px;text-align:center;color:var(--sub);font-weight:700}
+details{border:2px solid var(--line);padding:2px 14px}
+summary{cursor:pointer;font-weight:900;min-height:48px;display:flex;align-items:center}
+.form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:6px 0 14px}
+.form .full{grid-column:1/-1}.form .two{grid-column:span 2}
+.back{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:4px 0 10px}
+.back label input{position:absolute;opacity:0;width:1px;height:1px}
+.back label:focus-within{outline:3px solid var(--or);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}
+.toast.on{opacity:1}
+@keyframes pop{0%{transform:scale(.97)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
+.tag.win{animation:pop .25s ease-out}
+@media (prefers-reduced-motion: reduce){.tag.win{animation:none}.toast{transition:none}}
+@media (max-width:520px){.rows{grid-template-columns:minmax(0,1fr)}.top{grid-template-columns:minmax(0,1fr)}.form{grid-template-columns:repeat(2,minmax(0,1fr))}.form .two{grid-column:1/-1}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>底値<span>メモ</span></h1>
+    <span class="date" id="dateLbl"></span>
+  </header>
+
+  <section aria-labelledby="hCmp">
+    <h2 id="hCmp">くらべる <small>値段と量を入れると、1単位あたりで比べます</small></h2>
+    <div class="top">
+      <label class="f">品名（記録の底値とも比べます・なくてもOK）<input id="cName" maxlength="24" list="names" placeholder="例：牛乳" autocomplete="off"></label>
+      <label class="f">お店（記録するとき用・任意）<input id="cStore" maxlength="16" list="stores" placeholder="例：駅前のスーパー" autocomplete="off"></label>
+    </div>
+    <datalist id="names"></datalist><datalist id="stores"></datalist>
+    <div class="seg" id="unitSeg" role="group" aria-label="量の単位"></div>
+    <div class="seg" id="taxSeg" role="group" aria-label="値段の税"></div>
+    <div class="rows" id="rows" aria-live="polite"></div>
+    <div id="verdict"></div>
+    <div class="acts">
+      <button type="button" class="sbtn" id="addRow">＋ 比べる物を足す</button>
+      <button type="button" class="sbtn" id="clearRows">入れ直す</button>
+      <button type="button" class="pbtn" id="saveBest" style="margin-left:auto">いちばん安いのを記録</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="hList">
+    <h2 id="hList">底値リスト <small id="listCount"></small></h2>
+    <input id="q" type="search" placeholder="品名でさがす" aria-label="品名でさがす" style="margin-bottom:10px">
+    <div class="list" id="list"></div>
+  </section>
+
+  <details id="manBox">
+    <summary>底値を手で記録する</summary>
+    <form class="form" id="form">
+      <label class="f two">品名<input id="mName" maxlength="24" list="names" required placeholder="例：卵" autocomplete="off"></label>
+      <label class="f">単位<select id="mUnit"></select></label>
+      <label class="f">値段（税込・円）<input id="mPrice" class="num" type="number" min="0" max="999999" step="1" inputmode="numeric" required></label>
+      <label class="f">量（1つ分）<input id="mQty" class="num" type="number" min="0" step="any" inputmode="decimal" required></label>
+      <label class="f">個数<input id="mCnt" class="num" type="number" min="1" max="99" step="1" value="1" inputmode="numeric"></label>
+      <label class="f two">お店<input id="mStore" maxlength="16" list="stores" autocomplete="off"></label>
+      <label class="f">日付<input id="mDate" type="date"></label>
+      <button class="pbtn full" type="submit">記録する</button>
+    </form>
+  </details>
+
+  <details>
+    <summary>記録の書き出し・読み込み</summary>
+    <div class="back">
+      <button type="button" class="sbtn" id="exp">記録を書き出す</button>
+      <label class="sbtn">記録を読み込む<input type="file" id="imp" accept="application/json,.json"></label>
+      <button type="button" class="sbtn warn" id="wipe">全部消す</button>
+    </div>
+    <p class="hint" style="padding-bottom:12px">記録はこの端末のブラウザの中だけにあり、外へは送りません。機種変更の前に書き出しておくと、読み込んで続きから使えます（同じ品物の記録はまとめます）。</p>
+  </details>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* PWA：自前の置き場（GitHub Pagesなど）でだけ service worker を登録。claude.ai のArtifactの中では何もしない */
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const WD='日月火水木金土';
+const KEY='sokone-memo:v1';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const isDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 単位と「何あたりで比べるか」 */
+const UNITS={g:100,ml:100,'個':1,'枚':100,'本':1,'m':1,'回分':1};
+const UL=Object.keys(UNITS);
+const perTxt=u=>UNITS[u]+u+'あたり';
+const TAXES=[[0,'税込で入力'],[8,'税抜＋8%'],[10,'税抜＋10%']];
+const REC_MAX=30;
+const yen=v=>v>=1000?Math.round(v).toLocaleString('ja-JP'):v>=10?v.toFixed(1).replace(/\.0$/,''):v.toFixed(2).replace(/0$/,'').replace(/\.0$/,'');
+const sd=s=>s?+s.slice(5,7)+'/'+ +s.slice(8):'';
+const norm=s=>String(s||'').trim().replace(/\s+/g,' ');
+
+let TODAY=ymd(new Date());
+/* 1単位あたりの値段（例：100gあたり）。量が0なら null */
+const up=(p,q,n,u)=>(p>=0&&q>0&&n>0)?p/(q*n)*(UNITS[u]||1):null;
+const recUp=(r,u)=>up(r.p,r.q,r.n,u);
+const best=it=>{let b=null;for(const r of it.recs){const v=recUp(r,it.unit);if(v!=null&&(!b||v<b.v||(v===b.v&&r.d>b.r.d)))b={v,r}}return b};
+
+/* はじめて開いたときの例。自由に消せます */
+const sample=()=>({items:[
+  {id:'s1',name:'牛乳',unit:'ml',recs:[{p:198,q:1000,n:1,store:'駅前のスーパー',d:TODAY},{p:228,q:1000,n:1,store:'コンビニ',d:TODAY}]},
+  {id:'s2',name:'卵',unit:'個',recs:[{p:238,q:10,n:1,store:'駅前のスーパー',d:TODAY}]},
+  {id:'s3',name:'トイレットペーパー',unit:'m',recs:[{p:498,q:50,n:12,store:'ドラッグストア',d:TODAY}]}
+ ],cmp:{name:'',store:'',unit:'g',tax:0,rows:[{p:'',q:'',n:'1'},{p:'',q:'',n:'1'}]}});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+if(!S||!Array.isArray(S.items))S=sample();
+if(!S.cmp||!Array.isArray(S.cmp.rows)||!S.cmp.rows.length)S.cmp=sample().cmp;
+if(!UNITS[S.cmp.unit])S.cmp.unit='g';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('このブラウザでは記録を残せません')}};
+const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),2000)};
+const findItem=name=>{const k=norm(name);return k?S.items.find(i=>i.name===k):null};
+
+/* ---------- くらべる ---------- */
+const taxed=p=>Math.floor(p*(100+S.cmp.tax)/100);
+const rowVals=r=>{const p=parseFloat(r.p),q=parseFloat(r.q),n=Math.max(1,Math.round(parseFloat(r.n)||1));
+  if(!(p>=0)||!(q>0))return null;const tp=taxed(p);return {p:tp,q,n,v:up(tp,q,n,S.cmp.unit)}};
+const renderSeg=()=>{
+  $('unitSeg').innerHTML='<span class="lb">単位</span>'+UL.map(u=>`<button type="button" data-u="${u}" aria-pressed="${u===S.cmp.unit}">${u}</button>`).join('');
+  $('taxSeg').innerHTML='<span class="lb">値段</span>'+TAXES.map(([t,l])=>`<button type="button" data-t="${t}" aria-pressed="${t===S.cmp.tax}">${l}</button>`).join('');
+};
+const buildRows=()=>{
+  $('rows').innerHTML=S.cmp.rows.map((r,i)=>`<div class="tag" data-i="${i}">
+    <div class="hd"><span class="ab">${'ABCD'[i]}</span><span class="badge" hidden>いちばん安い</span>${S.cmp.rows.length>2?`<button type="button" class="sbtn rm" data-rm="${i}" aria-label="${'ABCD'[i]}を外す">外す</button>`:''}</div>
+    <div class="in">
+      <label class="f">値段（円）<input class="num" data-k="p" type="number" min="0" max="999999" step="1" inputmode="numeric" value="${esc(r.p)}"></label>
+      <label class="f">量（${esc(S.cmp.unit)}）<input class="num" data-k="q" type="number" min="0" step="any" inputmode="decimal" value="${esc(r.q)}"></label>
+      <label class="f">個数<input class="num" data-k="n" type="number" min="1" max="99" step="1" inputmode="numeric" value="${esc(r.n)}"></label>
+    </div>
+    <div class="res"></div></div>`).join('');
+  calc();
+};
+/* 入力中に作り直さず、結果の部分だけ書きかえる */
+const calc=()=>{
+  const vals=S.cmp.rows.map(rowVals);
+  const ok=vals.filter(v=>v&&v.v!=null);
+  const min=ok.length?Math.min(...ok.map(v=>v.v)):null;
+  const showWin=ok.length>=2;
+  [...$('rows').children].forEach((el,i)=>{
+    const v=vals[i],win=showWin&&v&&v.v===min;
+    el.classList.toggle('win',!!win);
+    el.querySelector('.badge').hidden=!win;
+    const res=el.querySelector('.res');
+    if(!v){res.innerHTML='<span class="none">値段と量を入れてください</span>';return}
+    const pct=min>0?Math.round((v.v/min-1)*100):0;
+    res.innerHTML=`<small>${esc(perTxt(S.cmp.unit))}${S.cmp.tax?`（税込${v.p.toLocaleString('ja-JP')}円で計算）`:''}</small><b class="num">${yen(v.v)}<span style="font-size:.55em">円</span></b>${showWin&&!win&&pct>0?` <span class="more">${pct}%高い</span>`:''}`;
+  });
+  renderVerdict(min,ok.length);
+  $('saveBest').disabled=!ok.length;
+};
+const renderVerdict=(min,cnt)=>{
+  const name=norm(S.cmp.name),it=findItem(name),el=$('verdict');
+  if(!name||!it){el.innerHTML=name&&cnt?`<div class="verdict">「${esc(name)}」の記録はまだありません。<br>いちばん安いのを記録すると、次から底値と比べられます。</div>`:'';return}
+  if(it.unit!==S.cmp.unit){el.innerHTML=`<div class="verdict">「${esc(it.name)}」は <b>${esc(it.unit)}</b> で記録しています。<button type="button" class="sbtn" data-setu="${esc(it.unit)}" style="margin-left:6px">${esc(it.unit)}にする</button></div>`;return}
+  const b=best(it);if(!b){el.innerHTML='';return}
+  const bt=`記録の底値：${esc(perTxt(it.unit))} <span class="num">${yen(b.v)}</span>円（${b.r.store?esc(b.r.store)+'・':''}${sd(b.r.d)}）`;
+  if(min==null){el.innerHTML=`<div class="verdict">${bt}</div>`;return}
+  const pct=Math.round((min/b.v-1)*100);
+  const [cls,msg]=min<b.v-1e-9?['good',`底値より ${-pct||'少し'}${pct?'%':''}安い！ 買いどき`]:pct<=0?['good','底値と同じくらい']:pct<=10?['','底値より '+pct+'%高い（まあまあ）']:['bad','底値より '+pct+'%高い'];
+  el.innerHTML=`<div class="verdict ${cls}"><b>${msg}</b><br><span style="font-size:14px">${bt}</span></div>`;
+};
+$('rows').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const i=+e.target.closest('.tag').dataset.i;S.cmp.rows[i][k]=e.target.value.slice(0,10);save();calc()});
+$('rows').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;S.cmp.rows.splice(+b.dataset.rm,1);save();buildRows()});
+$('unitSeg').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;S.cmp.unit=b.dataset.u;save();renderSeg();buildRows()});
+$('taxSeg').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.cmp.tax=+b.dataset.t;save();renderSeg();calc()});
+$('verdict').addEventListener('click',e=>{const b=e.target.closest('[data-setu]');if(!b||!UNITS[b.dataset.setu])return;S.cmp.unit=b.dataset.setu;save();renderSeg();buildRows()});
+$('cName').addEventListener('input',()=>{S.cmp.name=$('cName').value.slice(0,24);const it=findItem(S.cmp.name);if(it&&it.unit!==S.cmp.unit&&S.cmp.rows.every(r=>!r.q)){S.cmp.unit=it.unit;renderSeg();buildRows()}save();calc()});
+$('cStore').addEventListener('input',()=>{S.cmp.store=$('cStore').value.slice(0,16);save()});
+$('addRow').addEventListener('click',()=>{if(S.cmp.rows.length>=4){toast('比べられるのは4つまでです');return}S.cmp.rows.push({p:'',q:'',n:'1'});save();buildRows();const ins=$('rows').lastElementChild.querySelector('input');ins&&ins.focus()});
+$('clearRows').addEventListener('click',()=>{S.cmp.rows=[{p:'',q:'',n:'1'},{p:'',q:'',n:'1'}];S.cmp.name='';$('cName').value='';save();buildRows()});
+$('saveBest').addEventListener('click',()=>{
+  const name=norm(S.cmp.name);
+  if(!name){toast('品名を入れると記録できます');$('cName').focus();return}
+  const vals=S.cmp.rows.map(rowVals).filter(v=>v&&v.v!=null);if(!vals.length)return;
+  const m=vals.reduce((a,b)=>b.v<a.v?b:a);
+  const r=addRec(name,S.cmp.unit,{p:m.p,q:m.q,n:m.n,store:norm(S.cmp.store).slice(0,16),d:TODAY});
+  if(r)renderAll();
+});
+
+/* ---------- 記録 ---------- */
+/* 記録を足して、底値が新しくなったかを知らせる。単位がちがうときは足さない */
+const addRec=(name,unit,rec)=>{
+  name=name.slice(0,24);let it=S.items.find(i=>i.name===name);
+  if(it&&it.unit!==unit){toast(`「${name}」は ${it.unit} で記録しています。単位をそろえてください`);return false}
+  const before=it?best(it):null;
+  if(!it){it={id:uid(),name,unit,recs:[]};S.items.push(it)}
+  it.recs.push(rec);it.recs.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+  if(it.recs.length>REC_MAX){const b=best(it);it.recs=it.recs.filter(r=>r===b.r||it.recs.indexOf(r)>=it.recs.length-(REC_MAX-1))}
+  save();
+  const v=recUp(rec,unit);
+  toast(!before?`「${name}」を記録しました`:v<before.v-1e-9?`底値を更新！ ${perTxt(unit)} ${yen(v)}円`:`記録しました（底値は ${yen(before.v)}円のまま）`);
+  return true;
+};
+
+let qStr='',openId=null,armed=null;
+const arm=key=>{armed=key;renderList();setTimeout(()=>{if(armed===key){armed=null;renderList()}},3000)};
+const renderList=()=>{
+  const k=norm(qStr);
+  const list=S.items.filter(i=>!k||i.name.includes(k)).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+  $('listCount').textContent=S.items.length?S.items.length+'品':'';
+  if(!S.items.length){$('list').innerHTML='<div class="empty">まだ記録がありません。上で比べて「いちばん安いのを記録」するか、下の「底値を手で記録する」から入れてください。</div>';return}
+  if(!list.length){$('list').innerHTML='<div class="empty">見つかりません。</div>';return}
+  $('list').innerHTML=list.map(it=>{const b=best(it);const r=b&&b.r;
+    const hist=[...it.recs].reverse().map(x=>{const i=it.recs.indexOf(x),v=recUp(x,it.unit),key=it.id+':'+i;
+      return `<div class="hr ${x===r?'best':''}"><span><span class="u num">${v==null?'—':yen(v)+'円'}</span><small>${x.p.toLocaleString('ja-JP')}円・${x.q}${esc(it.unit)}${x.n>1?'×'+x.n:''}${x.store?'・'+esc(x.store):''}</small></span><small>${sd(x.d)}</small><button type="button" class="sbtn warn ${armed===key?'armed':''}" data-dr="${key}">${armed===key?'もう一度で削除':'消す'}</button></div>`}).join('');
+    return `<div class="item ${openId===it.id?'open':''}"><div class="row"><div><div class="nm">${esc(it.name)}</div>
+      <div class="meta">${r?`<span>${r.p.toLocaleString('ja-JP')}円・${r.q}${esc(it.unit)}${r.n>1?'×'+r.n:''}</span>${r.store?`<span>${esc(r.store)}</span>`:''}<span>${sd(r.d)}</span>`:'<span>記録なし</span>'}<span>記録${it.recs.length}件</span></div></div>
+      <div class="bp"><small>${esc(perTxt(it.unit))}</small><b class="num">${b?yen(b.v):'—'}<span style="font-size:.55em">円</span></b></div></div>
+      <div class="ops"><button type="button" class="sbtn" data-cmp="${it.id}">これと比べる</button><button type="button" class="sbtn" data-op="${it.id}" aria-expanded="${openId===it.id}">${openId===it.id?'記録を閉じる':'記録を見る'}</button><button type="button" class="sbtn warn ${armed===it.id?'armed':''}" data-di="${it.id}">${armed===it.id?'もう一度で品物ごと削除':'品物を消す'}</button></div>
+      <div class="hist">${hist||'<p class="hint">記録はありません。</p>'}</div></div>`}).join('');
+};
+$('q').addEventListener('input',()=>{qStr=$('q').value;renderList()});
+$('list').addEventListener('click',e=>{
+  const c=e.target.closest('[data-cmp]'),o=e.target.closest('[data-op]'),di=e.target.closest('[data-di]'),dr=e.target.closest('[data-dr]');
+  if(c){const it=S.items.find(i=>i.id===c.dataset.cmp);if(!it)return;const b=best(it);
+    S.cmp.name=it.name;S.cmp.unit=it.unit;$('cName').value=it.name;
+    S.cmp.rows=[b?{p:String(b.r.p),q:String(b.r.q),n:String(b.r.n)}:{p:'',q:'',n:'1'},{p:'',q:'',n:'1'}];
+    if(S.cmp.tax){S.cmp.tax=0;toast('底値は税込なので「税込で入力」にしました')}
+    save();renderSeg();buildRows();$('hCmp').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    const ins=$('rows').children[1]&&$('rows').children[1].querySelector('input');ins&&ins.focus({preventScroll:true})}
+  if(o){openId=openId===o.dataset.op?null:o.dataset.op;renderList()}
+  if(di){const id=di.dataset.di;if(armed!==id){arm(id);return}
+    S.items=S.items.filter(i=>i.id!==id);armed=null;save();renderAll();toast('削除しました')}
+  if(dr){const key=dr.dataset.dr;if(armed!==key){arm(key);return}
+    const [id,i]=key.split(':');const it=S.items.find(x=>x.id===id);armed=null;
+    if(it){it.recs.splice(+i,1);save();renderAll();toast('記録を消しました')}}
+});
+
+/* 手で記録 */
+$('mUnit').innerHTML=UL.map(u=>`<option value="${u}">${u}（${perTxt(u)}で比べる）</option>`).join('');
+$('mName').addEventListener('input',()=>{const it=findItem($('mName').value);if(it)$('mUnit').value=it.unit});
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const name=norm($('mName').value),p=Math.round(+$('mPrice').value),q=+$('mQty').value,n=Math.min(99,Math.max(1,Math.round(+$('mCnt').value||1)));
+  let d=$('mDate').value;if(!isDay(d)||d>TODAY)d=TODAY;
+  if(!name||!(p>=0)||!(q>0)){toast('品名・値段・量を入れてください');return}
+  if(addRec(name,$('mUnit').value,{p,q,n,store:norm($('mStore').value).slice(0,16),d})){
+    $('mPrice').value='';$('mQty').value='';$('mCnt').value='1';renderAll()}
+});
+
+/* 書き出し・読み込み・全部消す */
+$('exp').addEventListener('click',()=>{
+  const body=JSON.stringify({app:'sokone-memo',v:1,at:new Date().toISOString(),data:{items:S.items}},null,1);
+  const url=URL.createObjectURL(new Blob([body],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='sokone-memo-'+TODAY+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('書き出しました');
+});
+$('imp').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());const d=j&&j.app==='sokone-memo'&&j.data;
+    if(!d||!Array.isArray(d.items))throw 0;
+    let add=0,skip=0;
+    for(const x of d.items){
+      if(!x||typeof x.name!=='string'||!UNITS[x.unit]||!Array.isArray(x.recs)){skip++;continue}
+      const name=norm(x.name).slice(0,24);if(!name){skip++;continue}
+      const recs=x.recs.filter(r=>r&&+r.p>=0&&+r.q>0).map(r=>({p:Math.round(+r.p),q:+r.q,n:Math.min(99,Math.max(1,Math.round(+r.n)||1)),store:typeof r.store==='string'?norm(r.store).slice(0,16):'',d:isDay(r.d)?r.d:TODAY}));
+      let it=S.items.find(i=>i.name===name);
+      if(it&&it.unit!==x.unit){skip++;continue}
+      if(!it){it={id:typeof x.id==='string'&&!S.items.some(i=>i.id===x.id)?x.id.slice(0,40):uid(),name,unit:x.unit,recs:[]};S.items.push(it)}
+      const keyOf=r=>[r.d,r.p,r.q,r.n,r.store].join('|');const have=new Set(it.recs.map(keyOf));
+      for(const r of recs)if(!have.has(keyOf(r))){it.recs.push(r);have.add(keyOf(r));add++}
+      it.recs.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+      if(it.recs.length>REC_MAX){const b=best(it);it.recs=it.recs.filter((r,i,arr)=>r===b.r||i>=arr.length-(REC_MAX-1))}
+    }
+    save();renderAll();toast(`読み込みました（記録${add}件${skip?`・飛ばした品${skip}`:''}）`);
+  }catch(err){toast('このファイルは読み込めません')}
+});
+let wipeArmed=false;
+$('wipe').addEventListener('click',()=>{
+  if(!wipeArmed){wipeArmed=true;$('wipe').textContent='もう一度で全部消す';$('wipe').classList.add('armed');setTimeout(()=>{wipeArmed=false;$('wipe').textContent='全部消す';$('wipe').classList.remove('armed')},3000);return}
+  wipeArmed=false;S.items=[];save();renderAll();$('wipe').textContent='全部消す';$('wipe').classList.remove('armed');toast('全部消しました');
+});
+
+const renderLists=()=>{
+  $('names').innerHTML=S.items.map(i=>`<option value="${esc(i.name)}">`).join('');
+  $('stores').innerHTML=[...new Set(S.items.flatMap(i=>i.recs.map(r=>r.store)).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('');
+};
+const renderAll=()=>{renderLists();renderList();calc()};
+const renderDate=()=>{const t=new Date();$('dateLbl').textContent=`${t.getMonth()+1}月${t.getDate()}日（${WD[t.getDay()]}）`;$('mDate').max=TODAY;if(!$('mDate').value||$('mDate').value>TODAY)$('mDate').value=TODAY};
+
+$('cName').value=S.cmp.name||'';$('cStore').value=S.cmp.store||'';
+renderDate();renderSeg();buildRows();renderLists();renderList();
+const tick=()=>{const t=ymd(new Date());if(t!==TODAY){TODAY=t;renderDate()}};
+setInterval(tick,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+}
+</script>
