@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>集中タイマー</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#be185d">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="集中タイマー">
+<!-- /PWA -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 「これをやる」と決めて押すだけ。今日どれだけ集中できたかが残るタイマー
+   IDEA: 大きな輪のタイマー＋今日の「集中の粒」。何に時間を使ったかを週で見る
+   COLOUR and TYPE: 白・黒・ラズベリー #be185d / Archivo 800 + Noto Sans JP
+   LAYOUT: 上に輪のタイマーと「何をする」、今日の数字、7日の棒、やったことの内訳、記録の一覧 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#110c0f);--ink:light-dark(#111,#f6eef2);--sub:light-dark(#655a60,#b3a3ab);
+  --line:light-dark(#111,#efe4ea);--rule:light-dark(#e0d6db,#3a2d34);--soft:light-dark(#faf3f6,#1d1418);
+  --ac:light-dark(#be185d,#f9a8d4);--onAc:light-dark(#fff,#2a0716);--acSoft:light-dark(#fce7f1,#3a1226);
+  --br:light-dark(#0f766e,#5eead4);--brSoft:light-dark(#dcf3f0,#0f2e2b);--red:light-dark(#c42b1c,#ff6b5c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:24px}
+.num{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+header{border-top:8px solid var(--ac);padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
+h1{font:900 clamp(28px,6vw,40px)/1.05 "Noto Sans JP",sans-serif;margin:0;letter-spacing:.02em}
+h1 span{color:var(--ac)}
+.date{color:var(--sub);font-weight:700;font-size:15px}
+h2{font:900 20px/1.3 "Noto Sans JP",sans-serif;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;border-bottom:3px solid var(--line);padding-bottom:6px}
+h2 small{font-weight:700;font-size:13px;color:var(--sub)}
+.hint{color:var(--sub);font-size:13px;margin:6px 0 0}
+/* タイマー */
+.timer{border:3px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:14px;align-items:stretch}
+.timer.brk{border-color:var(--br);background:var(--brSoft)}
+.timer.foc.going{border-color:var(--ac);background:var(--acSoft)}
+.modes{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--line)}
+.modes button{font:900 16px "Noto Sans JP",sans-serif;min-height:48px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.modes button+button{border-left:2px solid var(--line)}
+.modes button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ringbox{position:relative;width:min(280px,72vw);aspect-ratio:1;margin:0 auto}
+.ringbox svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringbox .tr{stroke:var(--rule)}
+.ringbox .pr{stroke:var(--ac)}
+.timer.brk .ringbox .pr{stroke:var(--br)}
+.ringbox .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 18%}
+.ringbox .left{font-size:clamp(46px,15vw,68px);line-height:1}
+.ringbox .what{font-weight:900;font-size:15px;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ringbox .st{font-size:13px;font-weight:700;color:var(--sub)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.pbtn{font:900 18px "Noto Sans JP",sans-serif;min-height:58px;padding:0 22px;border:0;background:var(--ac);color:var(--onAc);cursor:pointer;flex:1 1 200px}
+.timer.brk .pbtn{background:var(--br);color:var(--bg)}
+.sbtn{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;min-width:44px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.row .sbtn{min-height:58px}
+.sbtn.warn{color:var(--red);border-color:var(--red)}
+.sbtn.armed{background:var(--red);border-color:var(--red);color:#fff}
+label.f{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--sub)}
+input,select{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--rule);border-radius:0;padding:8px 10px;width:100%;min-height:48px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+/* 今日 */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--line)}
+.stat{padding:10px 12px;border-right:2px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat small{display:block;font-size:12px;font-weight:700;color:var(--sub)}
+.stat b{display:block;font-size:clamp(22px,5.5vw,30px);line-height:1.15}
+.stat em{font-style:normal;font-size:12px;font-weight:700;color:var(--sub)}
+.gbar{height:14px;background:var(--soft);border:2px solid var(--line);margin-top:10px;position:relative}
+.gbar i{position:absolute;left:0;top:0;bottom:0;background:var(--ac)}
+.dots{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:22px}
+.dots i{width:22px;height:22px;border-radius:50%;background:var(--ac)}
+.dots i.s{width:14px;height:14px;margin:4px;opacity:.6}
+/* 7日の棒 */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:170px;border-bottom:2px solid var(--line);padding-top:4px}
+.week .c{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}
+.week .c b{font-size:12px}
+.week .c i{display:block;width:100%;max-width:44px;background:var(--ac);min-height:2px}
+.week .c.today i{outline:3px solid var(--line);outline-offset:1px}
+.wlab{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;font-size:12px;font-weight:700;color:var(--sub);margin-top:4px}
+.wlab .we{color:var(--ac)}
+/* 内訳 */
+.brk-l{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.brk-l li{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 4.6em;gap:8px;align-items:center}
+.brk-l .n{font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brk-l .b{height:18px;background:var(--soft)}
+.brk-l .b i{display:block;height:100%;background:var(--ac)}
+.brk-l .v{text-align:right;font-size:15px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.seg button{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;padding:0 14px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+/* 一覧 */
+.list{display:flex;flex-direction:column}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--rule);align-items:center}
+.it .t{font-weight:900;overflow-wrap:anywhere}
+.it .m{font-size:13px;color:var(--sub);font-weight:700}
+.dayh{font-weight:900;font-size:14px;color:var(--sub);padding:12px 0 2px;border-bottom:2px solid var(--rule)}
+.empty{border:2px dashed var(--rule);padding:18px;text-align:center;color:var(--sub);font-weight:700}
+details{border:2px solid var(--line);padding:2px 14px}
+summary{cursor:pointer;font-weight:900;min-height:48px;display:flex;align-items:center}
+.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:4px 0 12px}
+.back{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:4px 0 12px}
+.back label input{position:absolute;opacity:0;width:1px;height:1px}
+.back label:focus-within{outline:3px solid var(--ac);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.note{font-size:12px;color:var(--sub);margin:0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}
+.toast.on{opacity:1}
+@keyframes ring{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+.timer.done .ringbox{animation:ring .6s ease-in-out 3}
+@media (prefers-reduced-motion: reduce){.timer.done .ringbox{animation:none}.toast{transition:none}}
+@media (max-width:520px){.set{grid-template-columns:1fr}.brk-l li{grid-template-columns:minmax(0,6.5em) minmax(0,1fr) 4.2em}.stat{padding:8px}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>集中<span>タイマー</span></h1>
+    <span class="date" id="dateLbl"></span>
+  </header>
+
+  <section aria-label="タイマー">
+    <div class="timer foc" id="timer">
+      <div class="modes" role="group" aria-label="モード">
+        <button type="button" id="mF" aria-pressed="true">集中</button>
+        <button type="button" id="mB" aria-pressed="false">休憩</button>
+      </div>
+      <div class="ringbox">
+        <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="tr" cx="100" cy="100" r="88" fill="none" stroke-width="14"/><circle class="pr" id="ring" cx="100" cy="100" r="88" fill="none" stroke-width="14" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>
+        <div class="mid" aria-live="polite"><span class="st" id="tSt">集中 25分</span><span class="left num" id="tLeft">25:00</span><span class="what" id="tWhat"></span></div>
+      </div>
+      <div id="labelBox">
+        <label class="f">何をする？（30字まで・空でもOK）<input id="lbl" maxlength="30" autocomplete="off" placeholder="例：企画書を書く"></label>
+        <div class="chips" id="recent" style="margin-top:8px" aria-label="最近やったこと"></div>
+      </div>
+      <div class="row" id="ctrl"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="hT">
+    <h2 id="hT">今日 <small id="tNote"></small></h2>
+    <div class="stats" id="stats"></div>
+    <div class="gbar" role="img" id="gbar"><i id="gfill"></i></div>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+  </section>
+
+  <section aria-labelledby="hW">
+    <h2 id="hW">この7日 <small id="wNote"></small></h2>
+    <div class="week" id="week"></div>
+    <div class="wlab" id="wlab" aria-hidden="true"></div>
+  </section>
+
+  <section aria-labelledby="hB">
+    <h2 id="hB">何に使った？ <small>集中した時間の内訳</small></h2>
+    <div class="seg" role="group" aria-label="期間" id="rng">
+      <button type="button" data-r="1" aria-pressed="false">今日</button>
+      <button type="button" data-r="7" aria-pressed="true">7日</button>
+      <button type="button" data-r="30" aria-pressed="false">30日</button>
+    </div>
+    <ul class="brk-l" id="brk"></ul>
+  </section>
+
+  <section aria-labelledby="hL">
+    <h2 id="hL">記録 <small id="lCount"></small></h2>
+    <div class="list" id="list"></div>
+    <button class="sbtn" type="button" id="more" style="margin-top:10px" hidden>もっと見る</button>
+  </section>
+
+  <details>
+    <summary>時間の設定・書き出し・読み込み</summary>
+    <div class="set">
+      <label class="f">集中の長さ<select id="sF"></select></label>
+      <label class="f">休憩の長さ<select id="sB"></select></label>
+      <label class="f">1日の目標（集中の合計）<select id="sG"></select></label>
+      <label class="f">終わったときの音<select id="sS"><option value="1">鳴らす</option><option value="0">鳴らさない</option></select></label>
+    </div>
+    <div class="back">
+      <button class="sbtn" type="button" id="exp">書き出し（JSON）</button>
+      <label class="sbtn">読み込み<input type="file" id="imp" accept="application/json,.json"></label>
+      <button class="sbtn warn" type="button" id="wipe">全部消す</button>
+    </div>
+    <p class="note" style="padding-bottom:12px">記録はこの端末の中（ブラウザ）だけに保存され、外へは送りません。機種を変えるときは書き出し→読み込みで移せます。<br>画面を閉じていても時間は進みます。終わったときの音は、アプリを開いているときだけ鳴ります。</p>
+  </details>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const WD='日月火水木金土';
+const KEY='shuchu-timer:v1';
+const FOC=[10,15,20,25,30,45,50,60,90],BRK=[3,5,10,15,20,30],GOAL=[30,60,90,120,180,240,300,360,480];
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const isDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dayOf=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDay=(s,n)=>{const d=dayOf(s);d.setDate(d.getDate()+n);return ymd(d)};
+const md=s=>{const d=dayOf(s);return (d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+')'};
+const hmOf=ms=>{const d=new Date(ms);return d.getHours()+':'+pad(d.getMinutes())};
+const minTxt=m=>m>=60?Math.floor(m/60)+'時間'+(m%60?m%60+'分':''):m+'分';
+const minS=m=>Math.floor(m/60)+':'+pad(m%60);
+const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return pad(Math.floor(s/60))+':'+pad(s%60)};
+const today=()=>ymd(new Date());
+const NOLABEL='（なし）';
+const rm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* run: null | {mode:'f'|'b', len:分, start:ミリ秒, end:ミリ秒（動いている間）, left:ミリ秒（止めている間）, label} */
+function blank(){return {set:{f:25,b:5,goal:120,sound:true},mode:'f',label:'',run:null,logs:[]}}
+function clean(d){
+  const o=blank();if(!d||typeof d!=='object')return o;
+  const s=d.set||{};
+  if(FOC.includes(Number(s.f)))o.set.f=Number(s.f);
+  if(BRK.includes(Number(s.b)))o.set.b=Number(s.b);
+  if(GOAL.includes(Number(s.goal)))o.set.goal=Number(s.goal);
+  if(typeof s.sound==='boolean')o.set.sound=s.sound;
+  if(d.mode==='b')o.mode='b';
+  o.label=String(d.label||'').slice(0,30);
+  const r=d.run;
+  if(r&&(r.mode==='f'||r.mode==='b')&&Number(r.len)>0&&Number.isFinite(r.start)&&(Number.isFinite(r.end)||Number.isFinite(r.left)))
+    o.run={mode:r.mode,len:Math.min(180,Number(r.len)),start:r.start,end:Number.isFinite(r.end)?r.end:null,left:Number.isFinite(r.end)?null:Math.max(0,r.left),label:String(r.label||'').slice(0,30)};
+  const seen=new Set();
+  if(Array.isArray(d.logs))for(const l of d.logs){
+    if(!l||!isDay(l.d)||!Number.isFinite(l.at))continue;
+    const min=Math.round(Number(l.min));if(!(min>=1&&min<=600))continue;
+    const id=String(l.id||l.at);if(seen.has(id))continue;seen.add(id);
+    o.logs.push({id,d:l.d,at:l.at,min,label:String(l.label||'').slice(0,30),full:!!l.full})}
+  o.logs.sort((a,b)=>a.at-b.at);
+  return o}
+let S;try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=blank()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('保存できませんでした')}};
+let tt;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2400)}
+/* 消す操作は2回押し */
+function arm(b,label,fn){if(b.dataset.armed){fn();return}const o=b.textContent;b.dataset.armed='1';b.classList.add('armed');b.textContent=label;
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.classList.remove('armed');b.textContent=o}},3000)}
+
+/* ---- 音（押したときに準備して、終わったときに鳴らす） ---- */
+let AC=null;
+function unlock(){try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state==='suspended')AC.resume()}catch(e){}}
+function chime(){
+  if(S.set.sound&&AC){try{const t=AC.currentTime;[0,.28,.56].forEach((dt,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=i===2?1046:784;
+    g.gain.setValueAtTime(0,t+dt);g.gain.linearRampToValueAtTime(.25,t+dt+.02);g.gain.exponentialRampToValueAtTime(.001,t+dt+.25);o.connect(g).connect(AC.destination);o.start(t+dt);o.stop(t+dt+.3)})}catch(e){}}
+  if(navigator.vibrate)try{navigator.vibrate([200,100,200])}catch(e){}
+}
+
+/* ---- タイマー ---- */
+const lenOf=m=>m==='f'?S.set.f:S.set.b;
+const leftOf=r=>r.end!=null?r.end-Date.now():r.left;
+function addLog(r,min,full){
+  if(min<1)return false;
+  S.logs.push({id:String(r.start),d:ymd(new Date(r.start)),at:r.start,min,label:r.label,full});
+  return true}
+function start(){
+  unlock();
+  const label=$('lbl').value.trim().slice(0,30);
+  if(S.mode==='f')S.label=label;
+  const len=lenOf(S.mode),now=Date.now();
+  S.run={mode:S.mode,len,start:now,end:now+len*60000,left:null,label:S.mode==='f'?label:''};
+  save();renderTimer();
+}
+function pause(){const r=S.run;if(!r||r.end==null)return;r.left=Math.max(0,r.end-Date.now());r.end=null;save();renderTimer()}
+function resume(){unlock();const r=S.run;if(!r||r.end!=null)return;r.end=Date.now()+r.left;r.left=null;save();renderTimer()}
+/* 最後まで行った */
+function complete(quiet){
+  const r=S.run;if(!r)return;
+  S.run=null;
+  if(r.mode==='f'){addLog(r,r.len,true);S.mode='b'}else S.mode='f';
+  save();renderAll();
+  if(!quiet){chime();const t=$('timer');t.classList.remove('done');void t.offsetWidth;t.classList.add('done');
+    toast(r.mode==='f'?'おつかれさま！ '+r.len+'分 集中しました。休憩しましょう':'休憩おわり。次の集中へ')}
+  else toast(r.mode==='f'?'閉じている間に '+r.len+'分 の集中が終わっていました':'閉じている間に休憩が終わっていました');
+}
+/* 途中でやめる：集中は経った分（1分以上）を記録 */
+function stopEarly(){
+  const r=S.run;if(!r)return;
+  const used=Math.floor((r.len*60000-Math.max(0,leftOf(r)))/60000);
+  S.run=null;
+  let msg='やめました';
+  if(r.mode==='f'){if(addLog(r,Math.min(r.len,used),false))msg=used+'分ぶんを記録しました';else msg='1分未満なので記録しませんでした'}
+  save();renderAll();toast(msg)}
+function setMode(m){if(S.run)return;S.mode=m;save();renderTimer()}
+
+function renderTimer(){
+  const r=S.run,mode=r?r.mode:S.mode,len=r?r.len:lenOf(mode);
+  const left=r?Math.max(0,leftOf(r)):len*60000;
+  const going=!!(r&&r.end!=null);
+  const tm=$('timer');tm.classList.toggle('brk',mode==='b');tm.classList.toggle('foc',mode==='f');tm.classList.toggle('going',going);
+  $('mF').setAttribute('aria-pressed',mode==='f');$('mB').setAttribute('aria-pressed',mode==='b');
+  $('mF').disabled=$('mB').disabled=!!r;
+  $('ring').setAttribute('stroke-dashoffset',String(100-left/(len*60000)*100));
+  $('tLeft').textContent=clock(left);
+  $('tSt').textContent=(mode==='f'?'集中':'休憩')+' '+len+'分'+(r?(going?'':'・一時停止中'):'');
+  $('tWhat').textContent=mode==='f'?(r?(r.label||''):''):'';
+  $('labelBox').hidden=!!r||mode==='b';
+  document.title=r?clock(left)+' '+(mode==='f'?'集中':'休憩')+'｜集中タイマー':'集中タイマー';
+  const c=$('ctrl');
+  if(!r)c.innerHTML=`<button class="pbtn" type="button" id="bGo">${mode==='f'?'集中スタート':'休憩スタート'}</button>${mode==='b'?'<button class="sbtn" type="button" id="bSkip">休憩しない</button>':''}`;
+  else c.innerHTML=`<button class="pbtn" type="button" id="${going?'bPause':'bRes'}">${going?'一時停止':'つづける'}</button><button class="sbtn warn" type="button" id="bStop">やめる</button>`;
+  if($('bGo'))$('bGo').onclick=start;
+  if($('bSkip'))$('bSkip').onclick=()=>setMode('f');
+  if($('bPause'))$('bPause').onclick=pause;
+  if($('bRes'))$('bRes').onclick=resume;
+  if($('bStop'))$('bStop').onclick=e=>arm(e.currentTarget,'本当にやめる？',stopEarly);
+}
+function renderRecent(){
+  const seen=[];for(let i=S.logs.length-1;i>=0&&seen.length<6;i--){const l=S.logs[i].label;if(l&&!seen.includes(l))seen.push(l)}
+  const cur=$('lbl').value.trim();
+  $('recent').innerHTML=seen.map(l=>`<button type="button" data-l="${esc(l)}" aria-pressed="${l===cur}">${esc(l)}</button>`).join('');
+}
+$('recent').onclick=e=>{const b=e.target.closest('button');if(!b)return;const l=b.dataset.l;$('lbl').value=$('lbl').value.trim()===l?'':l;S.label=$('lbl').value;save();renderRecent()};
+$('lbl').oninput=()=>{S.label=$('lbl').value.slice(0,30);save();renderRecent()};
+$('mF').onclick=()=>setMode('f');$('mB').onclick=()=>setMode('b');
+
+function tick(){
+  const r=S.run;
+  if(r&&r.end!=null&&r.end<=Date.now()){complete(false);return}
+  if(r)renderTimer();
+}
+
+/* ---- 今日・7日・内訳 ---- */
+const sumDay=d=>S.logs.filter(l=>l.d===d).reduce((a,l)=>a+l.min,0);
+function renderToday(){
+  const t=today(),ls=S.logs.filter(l=>l.d===t),tot=ls.reduce((a,l)=>a+l.min,0),full=ls.filter(l=>l.full).length;
+  let streak=0;for(let k=sumDay(t)?t:addDay(t,-1);sumDay(k)>0;k=addDay(k,-1))streak++;
+  $('stats').innerHTML=`
+    <div class="stat"><small>集中した時間</small><b class="num">${minS(tot)}</b><em>目標 ${minTxt(S.set.goal)}</em></div>
+    <div class="stat"><small>回数</small><b class="num">${ls.length}</b><em>最後まで ${full}回</em></div>
+    <div class="stat"><small>続いている日</small><b class="num">${streak}</b><em>日</em></div>`;
+  const p=Math.min(100,tot/S.set.goal*100);
+  $('gfill').style.width=p+'%';
+  $('gbar').setAttribute('aria-label','目標の'+Math.round(tot/S.set.goal*100)+'%');
+  $('tNote').textContent=tot>=S.set.goal?'目標たっせい！':'目標まで あと '+minTxt(S.set.goal-tot);
+  $('dots').innerHTML=ls.map(l=>`<i class="${l.full?'':'s'}"></i>`).join('');
+}
+function renderWeek(){
+  const t=today(),ds=[];for(let i=6;i>=0;i--){const k=addDay(t,-i);ds.push([k,sumDay(k)])}
+  const mx=Math.max(S.set.goal,...ds.map(x=>x[1])),tot=ds.reduce((a,x)=>a+x[1],0),on=ds.filter(x=>x[1]>0).length;
+  $('week').innerHTML=ds.map(([k,v])=>`<div class="c${k===t?' today':''}" role="img" aria-label="${md(k)} ${minTxt(v)}"><b class="num">${v?minS(v):''}</b><i style="height:${v?Math.max(2,v/mx*130):0}px"></i></div>`).join('');
+  $('wlab').innerHTML=ds.map(([k])=>{const w=dayOf(k).getDay();return `<span class="${w===0||w===6?'we':''}">${k===t?'今日':(dayOf(k).getMonth()+1)+'/'+dayOf(k).getDate()+WD[w]}</span>`}).join('');
+  $('wNote').textContent=tot?'合計 '+minTxt(tot)+'・1日平均 '+minTxt(Math.round(tot/7))+'・'+on+'日':'';
+}
+let RNG=7;
+function renderBrk(){
+  const from=addDay(today(),-(RNG-1)),m=new Map();
+  for(const l of S.logs)if(l.d>=from){const k=l.label||NOLABEL;m.set(k,(m.get(k)||0)+l.min)}
+  const arr=[...m].sort((a,b)=>b[1]-a[1]),mx=arr.length?arr[0][1]:1;
+  $('brk').innerHTML=arr.length?arr.slice(0,10).map(([k,v])=>`<li><span class="n">${esc(k)}</span><span class="b"><i style="width:${v/mx*100}%"></i></span><span class="v num">${minS(v)}</span></li>`).join('')
+    :'<li style="display:block" class="empty">この期間の集中はまだありません</li>';
+}
+$('rng').onclick=e=>{const b=e.target.closest('button');if(!b)return;RNG=+b.dataset.r;for(const x of $('rng').children)x.setAttribute('aria-pressed',x===b);renderBrk()};
+
+/* ---- 記録の一覧 ---- */
+let shown=20;
+function renderList(){
+  const ls=[...S.logs].reverse();
+  $('lCount').textContent=ls.length?ls.length+'回':'';
+  if(!ls.length){$('list').innerHTML='<div class="empty">集中スタートを押すと、ここに記録がたまります</div>';$('more').hidden=true;return}
+  let h='',cur='';
+  for(const l of ls.slice(0,shown)){
+    if(l.d!==cur){cur=l.d;h+=`<div class="dayh">${md(l.d)}　<span class="num">${minS(sumDay(l.d))}</span></div>`}
+    h+=`<div class="it"><div><div class="t">${esc(l.label||NOLABEL)}</div><div class="m"><span class="num">${hmOf(l.at)}</span> から <span class="num">${l.min}</span>分${l.full?'':'（途中まで）'}</div></div>
+      <div><button class="sbtn warn" type="button" data-del="${esc(l.id)}">消す</button></div></div>`}
+  $('list').innerHTML=h;$('more').hidden=ls.length<=shown;
+}
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b||!b.dataset.del)return;const id=b.dataset.del;
+  arm(b,'本当に消す？',()=>{S.logs=S.logs.filter(l=>l.id!==id);save();renderAll();toast('消しました')})};
+$('more').onclick=()=>{shown+=30;renderList()};
+
+/* ---- 設定・書き出し・読み込み ---- */
+const fill=(sel,arr,f)=>{for(const v of arr){const o=document.createElement('option');o.value=v;o.textContent=f(v);sel.append(o)}};
+fill($('sF'),FOC,v=>v+'分');fill($('sB'),BRK,v=>v+'分');fill($('sG'),GOAL,minTxt);
+function renderSet(){$('sF').value=S.set.f;$('sB').value=S.set.b;$('sG').value=S.set.goal;$('sS').value=S.set.sound?'1':'0'}
+$('sF').onchange=()=>{S.set.f=Number($('sF').value);save();renderAll()};
+$('sB').onchange=()=>{S.set.b=Number($('sB').value);save();renderAll()};
+$('sG').onchange=()=>{S.set.goal=Number($('sG').value);save();renderAll()};
+$('sS').onchange=()=>{S.set.sound=$('sS').value==='1';save();if(S.set.sound){unlock();chime()}};
+$('exp').onclick=()=>{const blob=new Blob([JSON.stringify({app:'shuchu-timer',v:1,at:new Date().toISOString(),data:{set:S.set,logs:S.logs}},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='shuchu-timer-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('書き出しました')};
+$('imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());if(!j||j.app!=='shuchu-timer')throw 0;const d=clean(j.data);const have=new Set(S.logs.map(l=>l.id));let n=0;
+    for(const l of d.logs)if(!have.has(l.id)){S.logs.push(l);n++}
+    S.logs.sort((a,b)=>a.at-b.at);save();renderAll();toast(n+'回分を読み込みました（同じ記録はそのまま）')}catch(x){toast('集中タイマーの書き出しファイルではないようです')}};
+$('wipe').onclick=e=>arm(e.currentTarget,'本当に全部消す？',()=>{S=blank();save();$('lbl').value='';renderAll();renderSet();toast('全部消しました')});
+
+function renderAll(){const d=new Date();$('dateLbl').textContent=(d.getMonth()+1)+'月'+d.getDate()+'日（'+WD[d.getDay()]+'）';
+  renderTimer();renderRecent();renderToday();renderWeek();renderBrk();renderList()}
+$('lbl').value=S.label;
+/* 閉じている間に終わっていたら、ここで記録する */
+if(S.run&&S.run.end!=null&&S.run.end<=Date.now())complete(true);
+renderAll();renderSet();
+setInterval(tick,250);
+/* 別のタブで操作したときや、日付が変わったときに合わせる */
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+  if(S.run&&S.run.end!=null&&S.run.end<=Date.now())complete(true);else renderAll()}});
+}
+</script>
