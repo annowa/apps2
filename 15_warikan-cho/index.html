@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>わりかん帳</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#a16207">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="わりかん帳">
+<!-- /PWA -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: その場の割り勘も、旅行の立て替えも、「誰が誰にいくら？」がすぐ分かる
+   IDEA: 多め・少なめ・端数のまるめ付きの割り勘／立て替えを入れると精算の送金がいちばん少ない回数で出る
+   COLOUR and TYPE: 白・黒・こがね色 #a16207 / Archivo 800 + Noto Sans JP
+   LAYOUT: 上に切りかえ（その場で割り勘／立て替え精算）、下に書き出し */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#100e0a);--ink:light-dark(#111,#f6f1e7);--sub:light-dark(#5f5a50,#b3aa98);
+  --line:light-dark(#111,#f0e9da);--rule:light-dark(#e2ddd2,#352f24);--soft:light-dark(#faf7f0,#1a1710);
+  --ac:light-dark(#a16207,#facc15);--onAc:light-dark(#fff,#2a1d00);--acSoft:light-dark(#fef6d8,#2c2508);
+  --ok:light-dark(#15803d,#86efac);--red:light-dark(#b91c1c,#ff7b70)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:24px}
+.num{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+header{border-top:8px solid var(--ac);padding-top:12px}
+h1{font:900 clamp(28px,6vw,40px)/1.05 "Noto Sans JP",sans-serif;margin:0;letter-spacing:.02em}
+h1 span{color:var(--ac)}
+header p{margin:6px 0 0;color:var(--sub);font-size:14px;font-weight:700}
+h2{font:900 20px/1.3 "Noto Sans JP",sans-serif;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;border-bottom:3px solid var(--line);padding-bottom:6px}
+h2 small{font-weight:700;font-size:13px;color:var(--sub)}
+h3{font:900 16px/1.3 "Noto Sans JP",sans-serif;margin:18px 0 8px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border:3px solid var(--line)}
+.tabs button{font:900 17px "Noto Sans JP",sans-serif;min-height:56px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button+button{border-left:3px solid var(--line)}
+.tabs button[aria-selected=true]{background:var(--ac);color:var(--onAc)}
+.hint{color:var(--sub);font-size:13px;margin:6px 0 0}
+.note{font-size:12px;color:var(--sub);margin:0}
+/* 入力 */
+label.f{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--sub)}
+input,select{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--rule);border-radius:0;padding:8px 10px;width:100%;min-height:48px}
+input.money{font:800 28px "Archivo",sans-serif;font-stretch:112%;font-variant-numeric:tabular-nums;min-height:60px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.form{border:3px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:12px}
+.form.editing{border-color:var(--ac);background:var(--acSoft)}
+.form .ttl{margin:0;font-weight:900;color:var(--ac)}
+.pbtn{font:900 17px "Noto Sans JP",sans-serif;min-height:52px;padding:0 20px;border:0;background:var(--ac);color:var(--onAc);cursor:pointer}
+.sbtn{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;min-width:44px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.sbtn.go{border-color:var(--ac);color:var(--ac)}
+.sbtn.warn{color:var(--red);border-color:var(--red)}
+.sbtn.armed{background:var(--red);border-color:var(--red);color:#fff}
+.sbtn:disabled{opacity:.45;cursor:not-allowed}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:700 15px "Noto Sans JP",sans-serif;min-height:44px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+.chips button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.chips.ac button[aria-pressed=true]{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+.lbl{font-size:13px;font-weight:700;color:var(--sub);margin:0 0 4px}
+/* その場で割り勘 */
+.grp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.grp .gn{font-weight:900}
+.grp .gn small{display:block;font-size:12px;color:var(--sub);font-weight:700}
+.step{display:flex;align-items:center;border:2px solid var(--line)}
+.step button{font:900 22px "Archivo",sans-serif;width:48px;height:48px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.step b{min-width:2.6em;text-align:center;font-size:22px}
+.grp .chips{grid-column:1/-1}
+.res{border:3px solid var(--ac);display:flex;flex-direction:column}
+.res .line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 14px;align-items:baseline;border-bottom:1px solid var(--rule)}
+.res .line:last-child{border-bottom:0}
+.res .line span{font-weight:700}
+.res .line span small{display:block;color:var(--sub);font-size:12px}
+.res .line b{font-size:clamp(26px,8vw,40px);line-height:1.1;color:var(--ac);text-align:right}
+.res .diff{padding:10px 14px;background:var(--acSoft);font-weight:700;font-size:14px}
+.res .empty{padding:18px;text-align:center;color:var(--sub);font-weight:700}
+/* 精算帳 */
+.books{display:flex;gap:6px;flex-wrap:wrap}
+.big{border:3px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.big>div{padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.big>div+div{border-left:3px solid var(--line)}
+.big small{font-size:13px;font-weight:700;color:var(--sub)}
+.big b{font-size:clamp(24px,7vw,38px);line-height:1.1;overflow-wrap:anywhere}
+.big>div:first-child b{color:var(--ac)}
+.pay{display:flex;flex-direction:column;border:3px solid var(--ac);margin-top:12px}
+.pay .ph{background:var(--ac);color:var(--onAc);font-weight:900;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pay .ph .sbtn{border-color:var(--onAc);background:transparent;color:var(--onAc);min-height:40px}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--rule)}
+.tr:last-child{border-bottom:0}
+.tr .who{font-weight:900;overflow-wrap:anywhere}
+.tr .who i{font-style:normal;color:var(--ac);padding:0 4px}
+.tr b{font-size:20px;white-space:nowrap}
+.done{padding:14px;text-align:center;font-weight:900;color:var(--ok)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th{font-size:12px;color:var(--sub);font-weight:700;border-bottom:2px solid var(--line)}
+th:first-child,td:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere;font-weight:900}
+td.p{color:var(--ok)}td.m{color:var(--red)}
+.list{display:flex;flex-direction:column;border-top:2px solid var(--line)}
+.it{padding:12px 0;border-bottom:1px solid var(--rule);display:flex;flex-direction:column;gap:4px}
+.it .top{display:flex;gap:6px 10px;align-items:baseline;flex-wrap:wrap}
+.it .d{font-size:13px;color:var(--sub);font-weight:700;white-space:nowrap}
+.it .t{font-weight:900;overflow-wrap:anywhere}
+.it .a{margin-left:auto;font-size:18px;white-space:nowrap}
+.it .m{font-size:13px;color:var(--sub);font-weight:700;overflow-wrap:anywhere}
+.it.send .t{color:var(--ok)}
+.it .acts{display:flex;gap:6px;flex-wrap:wrap}
+.empty{border:2px dashed var(--rule);padding:18px;text-align:center;color:var(--sub);font-weight:700}
+.mem{display:flex;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.mem span{font-weight:900;flex:1 1 6em;overflow-wrap:anywhere}
+details.set{border:2px solid var(--line);padding:2px 14px}
+details.set[open]{padding-bottom:14px}
+details summary{cursor:pointer;font-weight:900;min-height:48px;display:flex;align-items:center}
+.back{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 0}
+.back label input{position:absolute;opacity:0;width:1px;height:1px}
+.back label:focus-within{outline:3px solid var(--ac);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px)}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion: reduce){.toast{transition:none}html{scroll-behavior:auto}}
+@media (prefers-reduced-motion: no-preference){html{scroll-behavior:smooth}}
+@media (max-width:520px){.two{grid-template-columns:1fr}.tr{grid-template-columns:minmax(0,1fr) auto}.tr .sbtn{grid-column:1/-1}th,td{padding:8px 3px}}
+</style>
+<div class="wrap">
+  <header>
+    <h1>わりかん<span>帳</span></h1>
+    <p>その場の割り勘も、旅行や飲み会の立て替えも、「誰が誰にいくら？」がすぐ分かる。</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="使い方の切りかえ">
+    <button type="button" role="tab" id="tQuick" aria-controls="pQuick">その場で割り勘</button>
+    <button type="button" role="tab" id="tBook" aria-controls="pBook">立て替え精算</button>
+  </div>
+
+  <!-- その場で割り勘 -->
+  <section id="pQuick" role="tabpanel" aria-labelledby="tQuick">
+    <label class="f">お会計の合計（円）<input class="money" id="qTotal" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+    <div id="qGroups"></div>
+    <div style="margin-top:12px">
+      <p class="lbl">まるめる単位</p>
+      <div class="chips ac" id="qUnit" role="group" aria-label="まるめる単位"></div>
+    </div>
+    <div style="margin-top:12px">
+      <p class="lbl">端数は</p>
+      <div class="chips ac" id="qMode" role="group" aria-label="端数の扱い">
+        <button type="button" data-m="up">切り上げ（多く集める）</button>
+        <button type="button" data-m="down">切り捨て（足りない分は幹事）</button>
+      </div>
+    </div>
+    <h3>ひとりあたり</h3>
+    <div class="res" id="qRes" aria-live="polite"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="sbtn go" type="button" id="qCopy">結果をコピー</button>
+      <button class="sbtn" type="button" id="qClear">合計を消す</button>
+    </div>
+    <p class="hint">「多め」「少なめ」は、ふつうの人の何倍を払うか。例：飲んだ人は1.5倍、あとから来た人は0.5倍。</p>
+  </section>
+
+  <!-- 立て替え精算 -->
+  <section id="pBook" role="tabpanel" aria-labelledby="tBook">
+    <div class="books" id="books"></div>
+
+    <form class="form" id="nForm" novalidate style="margin-top:12px" hidden>
+      <p class="ttl">新しい精算帳</p>
+      <label class="f">名前<input id="nName" type="text" maxlength="30" placeholder="例：夏の旅行、12月の飲み会"></label>
+      <label class="f">メンバー（「、」かスペースで区切る）<input id="nMem" type="text" maxlength="200" placeholder="例：自分、Aさん、Bさん"></label>
+      <div class="row">
+        <button class="pbtn" type="submit">作る</button>
+        <button class="sbtn" type="button" id="nCancel">やめる</button>
+      </div>
+    </form>
+
+    <div id="bookBody"></div>
+  </section>
+
+  <details class="set">
+    <summary>書き出し・読み込み・ぜんぶ消す</summary>
+    <div class="back">
+      <button class="sbtn go" id="exp" type="button">書き出す（JSON）</button>
+      <label class="sbtn">読み込む<input id="imp" type="file" accept="application/json,.json"></label>
+      <button class="sbtn warn" id="wipe" type="button">ぜんぶ消す</button>
+    </div>
+    <p class="note">記録はこの端末のブラウザの中だけに保存されます。どこにも送りません。機種変更のときは書き出して、新しい端末で読み込んでください。</p>
+  </details>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* PWA：自前の置き場（GitHub Pagesなど）でだけ service worker を登録。claude.ai のArtifactの中では何もしない */
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='warikan-cho:v1';
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const yen=n=>Math.round(n).toLocaleString('ja-JP')+'円';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const md=s=>{const m=/^\d{4}-(\d{2})-(\d{2})$/.exec(s||'');return m?(+m[1])+'/'+(+m[2]):''};
+/* 全角数字・カンマ・円もそのまま受けとる */
+const toNum=s=>{const t=String(s??'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[^\d]/g,'');return t?Math.min(+t,99999999):0};
+const UNITS=[1,10,100,500,1000];
+const MORE=[1.2,1.5,2],LESS=[0.5,0.7,0.8];
+
+const DEF={tab:'quick',quick:{total:0,n:4,m:0,k:0,ra:1.5,rb:0.5,unit:100,mode:'up'},books:[],cur:''};
+function clean(raw){
+  const S=JSON.parse(JSON.stringify(DEF));
+  if(!raw||typeof raw!=='object')return S;
+  if(raw.tab==='book')S.tab='book';
+  const q=raw.quick||{};const Q=S.quick;
+  Q.total=toNum(q.total);
+  for(const k of['n','m','k']){const v=Math.floor(+q[k]);if(v>=0&&v<=99)Q[k]=v}
+  if(MORE.includes(+q.ra))Q.ra=+q.ra;if(LESS.includes(+q.rb))Q.rb=+q.rb;
+  if(UNITS.includes(+q.unit))Q.unit=+q.unit;if(q.mode==='down')Q.mode='down';
+  if(Array.isArray(raw.books))for(const b of raw.books.slice(0,200)){
+    if(!b||typeof b!=='object')continue;
+    const mem=(Array.isArray(b.members)?b.members:[]).filter(m=>m&&m.id&&m.name).slice(0,50).map(m=>({id:String(m.id).slice(0,40),name:String(m.name).slice(0,20)}));
+    const ids=new Set(mem.map(m=>m.id));
+    const items=(Array.isArray(b.items)?b.items:[]).filter(it=>it&&ids.has(String(it.payer))).slice(0,2000).map(it=>({
+      id:String(it.id||uid()).slice(0,40),kind:it.kind==='send'?'send':'pay',date:/^\d{4}-\d{2}-\d{2}$/.test(it.date)?it.date:today(),
+      title:String(it.title||'').slice(0,40),payer:String(it.payer),amount:toNum(it.amount),
+      for:(Array.isArray(it.for)?it.for:[]).map(String).filter(x=>ids.has(x))})).filter(it=>it.amount>0&&it.for.length);
+    S.books.push({id:String(b.id||uid()).slice(0,40),name:String(b.name||'精算帳').slice(0,30),members:mem,items,closed:!!b.closed,created:/^\d{4}-\d{2}-\d{2}$/.test(b.created)?b.created:today()});
+  }
+  S.cur=S.books.some(b=>b.id===raw.cur)?String(raw.cur):(S.books[0]?.id||'');
+  return S;
+}
+let S;try{S=clean(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){S=clean(null)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('保存できませんでした')}}
+
+let tt;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
+function arm(b,label,fn){if(b.dataset.armed){fn();return}const o=b.textContent;b.dataset.armed='1';b.classList.add('armed');b.textContent=label;
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.classList.remove('armed');b.textContent=o}},3000)}
+async function copy(text){try{await navigator.clipboard.writeText(text);toast('コピーしました。LINEなどに貼れます')}catch(e){
+  const t=document.createElement('textarea');t.value=text;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();
+  try{document.execCommand('copy');toast('コピーしました')}catch(x){toast('コピーできませんでした')}t.remove()}}
+
+/* ===== 切りかえ ===== */
+function setTab(t){S.tab=t;save();
+  $('tQuick').setAttribute('aria-selected',t==='quick');$('tBook').setAttribute('aria-selected',t==='book');
+  $('pQuick').hidden=t!=='quick';$('pBook').hidden=t!=='book';}
+$('tQuick').addEventListener('click',()=>setTab('quick'));
+$('tBook').addEventListener('click',()=>setTab('book'));
+
+/* ===== その場で割り勘 ===== */
+function quickCalc(){
+  const Q=S.quick;const units=Q.n+Q.m*Q.ra+Q.k*Q.rb;
+  if(!Q.total||units<=0)return null;
+  const base=Q.total/units;
+  const rnd=v=>Q.mode==='up'?Math.ceil(v/Q.unit-1e-9)*Q.unit:Math.floor(v/Q.unit+1e-9)*Q.unit;
+  const g=[];
+  if(Q.n)g.push({key:'n',name:'ふつう',cnt:Q.n,w:1,each:rnd(base)});
+  if(Q.m)g.push({key:'m',name:'多め（×'+Q.ra+'）',cnt:Q.m,w:Q.ra,each:rnd(base*Q.ra)});
+  if(Q.k)g.push({key:'k',name:'少なめ（×'+Q.rb+'）',cnt:Q.k,w:Q.rb,each:rnd(base*Q.rb)});
+  const got=g.reduce((s,x)=>s+x.each*x.cnt,0);
+  return{g,got,diff:got-Q.total,people:Q.n+Q.m+Q.k};
+}
+function renderQuickInputs(){
+  const Q=S.quick;
+  const rows=[['n','ふつうの人',''],['m','多めに払う人','飲んだ人・先輩など'],['k','少なめに払う人','飲まない人・途中から来た人など']];
+  $('qGroups').innerHTML=rows.map(([k,name,sub])=>`<div class="grp"><div class="gn">${name}${sub?`<small>${sub}</small>`:''}</div>
+    <div class="step"><button type="button" data-q="${k}" data-d="-1" aria-label="${name}を1人へらす">−</button><b class="num" aria-live="polite">${Q[k]}人</b><button type="button" data-q="${k}" data-d="1" aria-label="${name}を1人ふやす">＋</button></div>
+    ${k==='n'?'':`<div class="chips" role="group" aria-label="${name}の倍率">${(k==='m'?MORE:LESS).map(r=>`<button type="button" data-r="${k}" data-v="${r}" aria-pressed="${(k==='m'?Q.ra:Q.rb)===r}">×${r}</button>`).join('')}</div>`}</div>`).join('');
+  $('qUnit').innerHTML=UNITS.map(u=>`<button type="button" data-u="${u}" aria-pressed="${Q.unit===u}">${u.toLocaleString('ja-JP')}円</button>`).join('');
+  for(const b of $('qMode').children)b.setAttribute('aria-pressed',b.dataset.m===Q.mode);
+}
+function renderQuick(){
+  const r=quickCalc();const Q=S.quick;
+  if(!r){$('qRes').innerHTML=`<div class="empty">${Q.total?'人数を入れてください':'合計を入れると、ひとりあたりが出ます'}</div>`;return}
+  let h=r.g.map(x=>`<div class="line"><span>${esc(x.name)}<small>${x.cnt}人</small></span><b class="num">${yen(x.each)}</b></div>`).join('');
+  let d;
+  if(r.diff>0)d=`集まるのは ${yen(r.got)}。<b>${yen(r.diff)} 多い</b>ので、幹事のおつりになります。`;
+  else if(r.diff<0)d=`集まるのは ${yen(r.got)}。<b>${yen(-r.diff)} 足りない</b>ので、幹事が出します。`;
+  else d=`集まるのは ${yen(r.got)}。ぴったりです。`;
+  if(Q.n>0&&r.diff!==0){const n=r.g.find(x=>x.key==='n');d+=`<br>幹事が「ふつう」の1人なら、幹事の実質は ${yen(n.each-r.diff)}。`}
+  h+=`<div class="diff">${d}</div>`;
+  $('qRes').innerHTML=h;
+}
+function quickText(){const r=quickCalc();if(!r)return'';const Q=S.quick;
+  return['お会計 '+yen(Q.total)+'（'+r.people+'人）',...r.g.map(x=>'・'+x.name+' '+x.cnt+'人：ひとり '+yen(x.each))].join('\n')}
+$('qTotal').addEventListener('input',e=>{const v=toNum(e.target.value);S.quick.total=v;save();renderQuick()});
+$('qTotal').addEventListener('blur',e=>{e.target.value=S.quick.total?S.quick.total.toLocaleString('ja-JP'):''});
+$('qTotal').addEventListener('focus',e=>{e.target.value=S.quick.total||''});
+$('qGroups').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const Q=S.quick;
+  if(b.dataset.q){const k=b.dataset.q;Q[k]=Math.max(0,Math.min(99,Q[k]+(+b.dataset.d)))}
+  else if(b.dataset.r){if(b.dataset.r==='m')Q.ra=+b.dataset.v;else Q.rb=+b.dataset.v}
+  else return;
+  save();renderQuickInputs();renderQuick();
+  const again=b.dataset.q?$('qGroups').querySelector(`[data-q="${b.dataset.q}"][data-d="${b.dataset.d}"]`):$('qGroups').querySelector(`[data-r="${b.dataset.r}"][data-v="${b.dataset.v}"]`);again?.focus()});
+$('qUnit').addEventListener('click',e=>{const b=e.target.closest('button[data-u]');if(!b)return;S.quick.unit=+b.dataset.u;save();renderQuickInputs();renderQuick();$('qUnit').querySelector(`[data-u="${b.dataset.u}"]`)?.focus()});
+$('qMode').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;S.quick.mode=b.dataset.m;save();renderQuickInputs();renderQuick()});
+$('qCopy').addEventListener('click',()=>{const t=quickText();if(!t){toast('先に合計と人数を入れてください');return}copy(t)});
+$('qClear').addEventListener('click',()=>{S.quick.total=0;save();$('qTotal').value='';renderQuick();$('qTotal').focus()});
+
+/* ===== 立て替え精算 ===== */
+const book=()=>S.books.find(b=>b.id===S.cur);
+const mname=(b,id)=>b.members.find(m=>m.id===id)?.name??'？';
+function splitMembers(s){return [...new Set(String(s).split(/[、,，\s　]+/).map(x=>x.trim().slice(0,20)).filter(Boolean))].slice(0,50)}
+/* 1円単位で割り切れない分は、メンバーの並び順に1円ずつ足す */
+function calc(b){
+  const P={},O={},T={};for(const m of b.members){P[m.id]=0;O[m.id]=0;T[m.id]=0}
+  let total=0;
+  for(const it of b.items){
+    const ids=b.members.map(m=>m.id).filter(id=>it.for.includes(id));if(!ids.length||!(it.payer in P))continue;
+    if(it.kind==='send'){T[it.payer]+=it.amount;T[ids[0]]-=it.amount;continue}
+    total+=it.amount;P[it.payer]+=it.amount;
+    const sh=Math.floor(it.amount/ids.length);let r=it.amount-sh*ids.length;
+    for(const id of ids){O[id]+=sh+(r>0?1:0);r--}
+  }
+  const bal={};for(const m of b.members)bal[m.id]=P[m.id]-O[m.id]+T[m.id];
+  /* いちばん多く受け取る人と、いちばん多く払う人から順に組み合わせる */
+  const cr=b.members.filter(m=>bal[m.id]>0).map(m=>({id:m.id,v:bal[m.id]})).sort((a,c)=>c.v-a.v);
+  const db=b.members.filter(m=>bal[m.id]<0).map(m=>({id:m.id,v:-bal[m.id]})).sort((a,c)=>c.v-a.v);
+  const tr=[];let i=0,j=0;
+  while(i<db.length&&j<cr.length){const v=Math.min(db[i].v,cr[j].v);if(v>0)tr.push({from:db[i].id,to:cr[j].id,amt:v});db[i].v-=v;cr[j].v-=v;if(!db[i].v)i++;if(!cr[j].v)j++}
+  return{P,O,T,bal,total,tr};
+}
+let editId='',nPayer='',nFor=null;
+function renderBooks(){
+  const open=S.books.filter(b=>!b.closed),closed=S.books.filter(b=>b.closed);
+  $('books').innerHTML=[...open,...closed].map(b=>`<button class="sbtn${b.id===S.cur?' go':''}" type="button" data-b="${esc(b.id)}" aria-pressed="${b.id===S.cur}" style="${b.id===S.cur?'border-width:3px':''}">${esc(b.name)}${b.closed?'（済）':''}</button>`).join('')+
+    `<button class="sbtn" type="button" id="nOpen">＋ 新しい精算帳</button>`;
+}
+function renderBook(){
+  renderBooks();
+  const b=book();const el=$('bookBody');
+  if(!b){el.innerHTML=`<div class="empty" style="margin-top:12px">旅行や飲み会ごとに「精算帳」を作り、立て替えた分を入れていきます。<br>上の「＋ 新しい精算帳」から始めてください。</div>`;return}
+  const c=calc(b);const n=b.members.length;
+  if(!nPayer||!b.members.some(m=>m.id===nPayer))nPayer=b.members[0]?.id||'';
+  if(!nFor)nFor=b.members.map(m=>m.id);else nFor=nFor.filter(id=>b.members.some(m=>m.id===id));
+  const pays=b.items.filter(i=>i.kind==='pay').length;
+  let h=`<h2 style="margin-top:16px">${esc(b.name)} <small>${n}人・立て替え${pays}件${b.closed?'・精算ずみ':''}</small></h2>
+  <div class="big"><div><small>使った合計</small><b class="num">${yen(c.total)}</b></div><div><small>1人あたり（平均）</small><b class="num">${n?yen(c.total/n):'—'}</b></div></div>`;
+  h+=`<div class="pay"><div class="ph"><span>だれが だれに いくら</span>${c.tr.length?'<button class="sbtn" type="button" data-act="copyTr">コピー</button>':''}</div>`;
+  if(c.tr.length)h+=c.tr.map((t,i)=>`<div class="tr"><span class="who">${esc(mname(b,t.from))}<i>→</i>${esc(mname(b,t.to))}</span><b class="num">${yen(t.amt)}</b><button class="sbtn go" type="button" data-act="paid" data-i="${i}">払った</button></div>`).join('');
+  else h+=`<div class="done">${pays?'貸し借りはありません。精算ずみです':'立て替えを入れると、ここに出ます'}</div>`;
+  h+=`</div>`;
+  if(pays)h+=`<table><thead><tr><th>名前</th><th>立て替え</th><th>負担</th><th>差し引き</th></tr></thead><tbody>${b.members.map(m=>{const v=c.bal[m.id];
+    return`<tr><td>${esc(m.name)}</td><td class="num">${yen(c.P[m.id])}</td><td class="num">${yen(c.O[m.id])}</td><td class="num ${v>0?'p':v<0?'m':''}">${v>0?'+':v<0?'−':''}${yen(Math.abs(v))}</td></tr>`}).join('')}</tbody></table>
+    <p class="note" style="margin-top:6px">差し引きが＋の人は受け取る、−の人は払う。「払った」を押すと返したお金として記録されます。</p>`;
+  /* 入れる欄 */
+  const ed=editId?b.items.find(i=>i.id===editId):null;
+  h+=`<form class="form${ed?' editing':''}" id="iForm" novalidate style="margin-top:20px">
+    <p class="ttl">${ed?'立て替えを直しています':'立て替えを入れる'}</p>
+    <div class="two"><label class="f">何に<input id="iTitle" type="text" maxlength="40" placeholder="例：ホテル、ガソリン、夕ごはん" value="${esc(ed?.title||'')}"></label>
+    <label class="f">金額（円）<input class="money" id="iAmt" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${ed?ed.amount:''}"></label></div>
+    <div><p class="lbl">払った人</p><div class="chips ac" id="iPayer" role="group" aria-label="払った人">${b.members.map(m=>`<button type="button" data-p="${esc(m.id)}" aria-pressed="${m.id===nPayer}">${esc(m.name)}</button>`).join('')}</div></div>
+    <div><p class="lbl">だれの分（${nFor.length}人で割る）</p><div class="chips" id="iFor" role="group" aria-label="だれの分">${b.members.map(m=>`<button type="button" data-f="${esc(m.id)}" aria-pressed="${nFor.includes(m.id)}">${esc(m.name)}</button>`).join('')}<button type="button" class="sbtn go" data-all="1">全員</button></div></div>
+    <label class="f" style="max-width:14em">日付<input id="iDate" type="date" value="${esc(ed?.date||today())}"></label>
+    <p class="note" id="iCalc"></p>
+    <div class="row"><button class="pbtn" type="submit">${ed?'直す':'入れる'}</button>${ed?'<button class="sbtn" type="button" data-act="cancelEdit">やめる</button>':''}</div>
+  </form>`;
+  /* 一覧 */
+  h+=`<h3>記録 <small class="note">${b.items.length}件</small></h3>`;
+  if(!b.items.length)h+=`<div class="empty">まだありません</div>`;
+  else h+=`<div class="list">${[...b.items].sort((x,y)=>y.date.localeCompare(x.date)).map(it=>{
+    if(it.kind==='send')return`<div class="it send"><div class="top"><span class="d">${md(it.date)}</span><span class="t">${esc(mname(b,it.payer))} → ${esc(mname(b,it.for[0]))} に返した</span><b class="num a">${yen(it.amount)}</b></div>
+      <div class="acts"><button class="sbtn warn" type="button" data-act="del" data-id="${esc(it.id)}">取り消す</button></div></div>`;
+    const all=it.for.length===b.members.length;
+    return`<div class="it"><div class="top"><span class="d">${md(it.date)}</span><span class="t">${esc(it.title||'（名前なし）')}</span><b class="num a">${yen(it.amount)}</b></div>
+      <div class="m">${esc(mname(b,it.payer))} が立て替え・${all?'全員':it.for.map(id=>esc(mname(b,id))).join('、')}の分（${it.for.length}人で割る）</div>
+      <div class="acts"><button class="sbtn" type="button" data-act="edit" data-id="${esc(it.id)}">直す</button><button class="sbtn warn" type="button" data-act="del" data-id="${esc(it.id)}">消す</button></div></div>`}).join('')}</div>`;
+  /* 帳の設定 */
+  const used=new Set(b.items.flatMap(i=>[i.payer,...i.for]));
+  h+=`<details class="set" style="margin-top:20px"><summary>メンバーと帳の設定</summary>
+    <div style="border-top:2px solid var(--line)">${b.members.map(m=>`<div class="mem"><span>${esc(m.name)}</span>${used.has(m.id)?'<small class="note">記録で使っているので消せません</small>':`<button class="sbtn warn" type="button" data-act="delMem" data-id="${esc(m.id)}">外す</button>`}</div>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><input id="mAdd" type="text" maxlength="20" placeholder="メンバーを足す" style="flex:1 1 10em;width:auto"><button class="sbtn go" type="button" data-act="addMem">足す</button></div>
+    <div class="row" style="margin-top:10px"><input id="bName" type="text" maxlength="30" value="${esc(b.name)}" aria-label="精算帳の名前" style="flex:1 1 10em;width:auto"><button class="sbtn" type="button" data-act="rename">名前を変える</button></div>
+    <div class="row" style="margin-top:10px"><button class="sbtn" type="button" data-act="close">${b.closed?'精算中にもどす':'精算ずみにする'}</button><button class="sbtn warn" type="button" data-act="delBook">この帳を消す</button><button class="sbtn" type="button" data-act="copyAll">内訳をコピー</button></div>
+  </details>`;
+  el.innerHTML=h;
+  updCalc();
+}
+function updCalc(){const e=$('iCalc');if(!e)return;const a=toNum($('iAmt').value);const n=nFor.length;
+  e.textContent=a&&n?`ひとり ${yen(Math.floor(a/n))}${a%n?'（'+(a%n)+'人は1円多い）':''}`:'';}
+function trText(b){const c=calc(b);
+  return['「'+b.name+'」の精算','使った合計 '+yen(c.total)+'（'+b.members.length+'人）',...(c.tr.length?c.tr.map(t=>'・'+mname(b,t.from)+' → '+mname(b,t.to)+' '+yen(t.amt)):['・貸し借りなし'])].join('\n')}
+function allText(b){return trText(b)+'\n\n内訳\n'+[...b.items].filter(i=>i.kind==='pay').sort((x,y)=>x.date.localeCompare(y.date)).map(i=>'・'+md(i.date)+' '+(i.title||'（名前なし）')+' '+yen(i.amount)+'（'+mname(b,i.payer)+'が立て替え）').join('\n')}
+
+$('books').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.id==='nOpen'){$('nForm').hidden=false;$('nName').focus();return}
+  if(t.dataset.b){S.cur=t.dataset.b;editId='';nFor=null;nPayer='';save();renderBook()}});
+$('nCancel').addEventListener('click',()=>{$('nForm').hidden=true});
+$('nForm').addEventListener('submit',e=>{e.preventDefault();
+  const name=$('nName').value.trim().slice(0,30)||'精算帳 '+md(today());const ms=splitMembers($('nMem').value);
+  if(ms.length<2){toast('メンバーを2人以上入れてください');$('nMem').focus();return}
+  const b={id:uid(),name,members:ms.map(x=>({id:uid(),name:x})),items:[],closed:false,created:today()};
+  S.books.unshift(b);S.cur=b.id;editId='';nFor=null;nPayer='';save();$('nForm').reset();$('nForm').hidden=true;renderBook();toast('「'+name+'」を作りました')});
+
+$('bookBody').addEventListener('input',e=>{if(e.target.id==='iAmt')updCalc()});
+$('bookBody').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const b=book();if(!b)return;
+  if(t.dataset.p){nPayer=t.dataset.p;for(const x of $('iPayer').children)x.setAttribute('aria-pressed',x.dataset.p===nPayer);return}
+  if(t.dataset.f){const id=t.dataset.f;nFor=nFor.includes(id)?nFor.filter(x=>x!==id):[...nFor,id];t.setAttribute('aria-pressed',nFor.includes(id));forLbl();return}
+  if(t.dataset.all){nFor=b.members.map(m=>m.id);for(const x of $('iFor').querySelectorAll('[data-f]'))x.setAttribute('aria-pressed','true');forLbl();return}
+  const a=t.dataset.act;if(!a)return;
+  if(a==='copyTr')copy(trText(b));
+  else if(a==='copyAll')copy(allText(b));
+  else if(a==='paid'){const c=calc(b);const tr=c.tr[+t.dataset.i];if(!tr)return;
+    b.items.push({id:uid(),kind:'send',date:today(),title:'',payer:tr.from,amount:tr.amt,for:[tr.to]});
+    if(!calc(b).tr.length)b.closed=true;
+    save();renderBook();toast(mname(b,tr.from)+' → '+mname(b,tr.to)+' '+yen(tr.amt)+' を記録しました')}
+  else if(a==='edit'){const it=b.items.find(i=>i.id===t.dataset.id);if(!it)return;editId=it.id;nPayer=it.payer;nFor=[...it.for];renderBook();$('iForm').scrollIntoView({block:'start'});$('iAmt').focus()}
+  else if(a==='cancelEdit'){editId='';nFor=null;renderBook()}
+  else if(a==='del')arm(t,'もう一度で消す',()=>{b.items=b.items.filter(i=>i.id!==t.dataset.id);if(editId===t.dataset.id){editId='';nFor=null}save();renderBook();toast('消しました')});
+  else if(a==='addMem'){const ms=splitMembers($('mAdd').value).filter(x=>!b.members.some(m=>m.name===x));if(!ms.length){toast('名前を入れてください');return}
+    for(const x of ms){const m={id:uid(),name:x};b.members.push(m);if(nFor)nFor.push(m.id)}save();renderBook();toast(ms.join('、')+' を足しました')}
+  else if(a==='delMem'){if(b.members.length<=2){toast('メンバーは2人以上いります');return}arm(t,'もう一度で外す',()=>{b.members=b.members.filter(m=>m.id!==t.dataset.id);save();renderBook()})}
+  else if(a==='rename'){const v=$('bName').value.trim().slice(0,30);if(!v)return;b.name=v;save();renderBook();toast('名前を変えました')}
+  else if(a==='close'){b.closed=!b.closed;save();renderBook()}
+  else if(a==='delBook')arm(t,'もう一度で消す',()=>{S.books=S.books.filter(x=>x.id!==b.id);S.cur=S.books[0]?.id||'';editId='';nFor=null;save();renderBook();toast('消しました')});
+});
+function forLbl(){const p=$('iFor').previousElementSibling;if(p)p.textContent='だれの分（'+nFor.length+'人で割る）';updCalc()}
+$('bookBody').addEventListener('submit',e=>{if(e.target.id!=='iForm')return;e.preventDefault();const b=book();if(!b)return;
+  const amount=toNum($('iAmt').value);if(!amount){toast('金額を入れてください');$('iAmt').focus();return}
+  if(!nPayer){toast('払った人を選んでください');return}
+  if(!nFor.length){toast('だれの分かを選んでください');return}
+  const d=/^\d{4}-\d{2}-\d{2}$/.test($('iDate').value)?$('iDate').value:today();
+  const data={title:$('iTitle').value.trim().slice(0,40),amount,payer:nPayer,for:b.members.map(m=>m.id).filter(id=>nFor.includes(id)),date:d};
+  if(editId){const it=b.items.find(i=>i.id===editId);if(it)Object.assign(it,data);editId='';toast('直しました')}
+  else{b.items.push({id:uid(),kind:'pay',...data});toast(yen(amount)+' を入れました')}
+  b.closed=false;nFor=null;save();renderBook();$('iTitle').focus()});
+
+/* ===== 書き出し・読み込み ===== */
+$('exp').addEventListener('click',()=>{const bl=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='warikan-cho-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+$('imp').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const r=new FileReader();r.onload=()=>{try{const raw=JSON.parse(r.result);if(!raw||!Array.isArray(raw.books))throw 0;S=clean(raw);save();editId='';nFor=null;nPayer='';renderAll();toast(S.books.length+'冊の精算帳を読み込みました')}catch(x){toast('読み込めませんでした（このアプリの書き出しファイルを選んでください）')}};r.readAsText(f)});
+$('wipe').addEventListener('click',e=>arm(e.currentTarget,'もう一度で全部消す',()=>{S=clean(null);save();editId='';nFor=null;nPayer='';renderAll();toast('ぜんぶ消しました')}));
+
+function renderAll(){setTab(S.tab);$('qTotal').value=S.quick.total?S.quick.total.toLocaleString('ja-JP'):'';renderQuickInputs();renderQuick();renderBook()}
+renderAll();
+}
+</script>
+</html>
