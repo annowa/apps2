@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>もちもの帳</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#4d7c0f">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="もちもの帳">
+<!-- /PWA -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 玄関で「あれ持った？」をなくす。押して確かめるだけ
+   IDEA: 出勤・ジム・旅行など場面ごとの持ち物リスト。毎日チェックが外れて、忘れた物は「忘れやすい」印が付く
+   COLOUR and TYPE: 白・黒・黄緑 #4d7c0f / Archivo 800 + Noto Sans JP
+   LAYOUT: 上にセットの切り替え、真ん中に大きなチェックの一覧、下に編集・記録・設定 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0c100a);--ink:light-dark(#111,#f1f7ea);--sub:light-dark(#5a6352,#a9b69c);
+  --line:light-dark(#111,#e6f2d9);--rule:light-dark(#dfe5d8,#2c3626);--soft:light-dark(#f6faf0,#141b10);
+  --ac:light-dark(#4d7c0f,#bef264);--onAc:light-dark(#fff,#1a2e05);--acSoft:light-dark(#ecfccb,#22300f);
+  --red:light-dark(#b91c1c,#ff7b70)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:26px}
+.num{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+header{border-top:8px solid var(--ac);padding-top:12px}
+h1{font:900 clamp(28px,6vw,40px)/1.05 "Noto Sans JP",sans-serif;margin:0;letter-spacing:.02em}
+h1 span{color:var(--ac)}
+header p{margin:6px 0 0;color:var(--sub);font-size:14px;font-weight:700}
+h2{font:900 20px/1.3 "Noto Sans JP",sans-serif;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;border-bottom:3px solid var(--line);padding-bottom:6px}
+h2 small{font-weight:700;font-size:13px;color:var(--sub)}
+.hint{color:var(--sub);font-size:13px;margin:6px 0 0}
+.note{font-size:12px;color:var(--sub);margin:0}
+.lbl{font-size:13px;font-weight:700;color:var(--sub);margin:0 0 4px;display:block}
+input,select{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--rule);border-radius:0;padding:8px 10px;width:100%;min-height:48px}
+.sbtn{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;min-width:44px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.sbtn.go{border-color:var(--ac);color:var(--ac)}
+.sbtn.fill{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+.sbtn.warn{color:var(--red);border-color:var(--red)}
+.sbtn.armed{background:var(--red);border-color:var(--red);color:#fff}
+.sbtn:disabled{opacity:.4;cursor:default}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:700 15px "Noto Sans JP",sans-serif;min-height:44px;padding:0 14px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+.chips button.add{border-style:dashed;color:var(--sub)}
+.chips button i{font-style:normal;font-size:12px;margin-left:6px;opacity:.85}
+/* チェック */
+.prog{border:3px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.prog .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.prog .cnt{font-size:clamp(36px,10vw,54px);line-height:1;color:var(--ac)}
+.prog .cnt small{font-size:.45em;color:var(--sub)}
+.prog p{margin:0;font-weight:900;font-size:15px}
+.prog.done{background:var(--ac);border-color:var(--ac);color:var(--onAc)}
+.prog.done .cnt,.prog.done .cnt small{color:var(--onAc)}
+.pbar{height:12px;background:var(--rule)}
+.prog.done .pbar{background:color-mix(in srgb,var(--onAc) 30%,transparent)}
+.pbar span{display:block;height:100%;background:var(--ac);width:0}
+.prog.done .pbar span{background:var(--onAc)}
+.items{display:flex;flex-direction:column;border:3px solid var(--line);border-top:0}
+.ck{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:60px;padding:6px 14px;border:0;border-bottom:1px solid var(--rule);background:var(--bg);color:var(--ink);font:700 18px/1.35 "Noto Sans JP",sans-serif;text-align:left;cursor:pointer;width:100%}
+.ck:last-child{border-bottom:0}
+.ck .box{width:36px;height:36px;border:3px solid var(--line);display:grid;place-items:center;font:900 22px/1 "Archivo",sans-serif;color:transparent}
+.ck[aria-pressed=true]{background:var(--soft);color:var(--sub)}
+.ck[aria-pressed=true] .box{background:var(--ac);border-color:var(--ac);color:var(--onAc)}
+.ck .t{overflow-wrap:anywhere}
+.ck .tag{font:700 11px "Noto Sans JP",sans-serif;padding:2px 6px;border:2px solid currentColor;white-space:nowrap}
+.ck .tag.miss{color:var(--red)}
+.ck .tag.tmp{color:var(--ac)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.acts .sbtn{min-height:52px;font-size:15px}
+.missBox{border:3px solid var(--red);padding:12px;margin-top:10px}
+.missBox p{margin:0 0 8px;font-weight:900;color:var(--red)}
+.missBox .chips button{border-color:var(--red)}
+.empty{border:2px dashed var(--rule);padding:18px;text-align:center;color:var(--sub);font-weight:700}
+.tpl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.tpl button{min-height:64px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:900 16px "Noto Sans JP",sans-serif;cursor:pointer;padding:8px;text-align:left}
+.tpl button small{display:block;font-weight:700;font-size:12px;color:var(--sub)}
+/* 編集 */
+details.box2{border:2px solid var(--line);padding:2px 14px}
+details.box2[open]{padding-bottom:14px}
+details summary{cursor:pointer;font-weight:900;min-height:48px;display:flex;align-items:center}
+.ed{display:flex;flex-direction:column;border-top:2px solid var(--line);margin-top:10px}
+.er{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px auto;gap:6px;align-items:center;min-height:52px;border-bottom:1px solid var(--rule);padding:4px 0}
+.er span{overflow-wrap:anywhere;font-weight:700}
+.er span small{color:var(--red);font-size:12px;margin-left:6px}
+.sw{display:flex;align-items:center;gap:10px;min-height:48px;font-weight:700;cursor:pointer}
+.sw input{width:24px;height:24px;min-height:0;accent-color:var(--ac)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+/* 記録 */
+.lg{display:flex;flex-direction:column;border-top:2px solid var(--line)}
+.lr{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+.lr .d{font-size:14px;color:var(--sub)}
+.lr .w{font-weight:700;overflow-wrap:anywhere}
+.lr .w b{color:var(--ac)}
+.lr .w b.m{color:var(--red)}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:3px solid var(--line);margin-bottom:12px}
+.sum div{padding:10px 12px;display:flex;flex-direction:column}
+.sum div+div{border-left:3px solid var(--line)}
+.sum small{font-size:12px;font-weight:700;color:var(--sub)}
+.sum b{font-size:26px;line-height:1.15}
+.back{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 0}
+.back label input{position:absolute;opacity:0;width:1px;height:1px}
+.back label:focus-within{outline:3px solid var(--ac);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px);z-index:5}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion: no-preference){html{scroll-behavior:smooth}.pbar span{transition:width .25s ease}.ck .box{transition:background-color .15s}}
+@media (prefers-reduced-motion: reduce){.toast{transition:none}}
+@media (max-width:520px){.tpl{grid-template-columns:1fr}.ck{font-size:17px;padding:6px 10px;gap:10px}}
+</style>
+<div class="wrap">
+  <header>
+    <h1>もちもの<span>帳</span></h1>
+    <p>出かける前に、押して確かめるだけ。場面ごとの持ち物リストで「あれ忘れた」をなくす。</p>
+  </header>
+
+  <section aria-labelledby="hChk">
+    <h2 id="hChk">持ったか確かめる <small id="todayLbl"></small></h2>
+    <div class="chips" id="tabs" role="group" aria-label="セットを選ぶ"></div>
+    <div id="start" hidden>
+      <p class="hint">まずはセットをひとつ作りましょう。ひな形から選ぶと、あとで自由に直せます。</p>
+      <div class="tpl" id="tpl"></div>
+    </div>
+    <div id="chkArea" hidden style="margin-top:12px">
+      <div class="prog" id="prog">
+        <div class="top"><b class="cnt num" id="cnt"></b><p id="progTxt"></p></div>
+        <div class="pbar" aria-hidden="true"><span id="pbar"></span></div>
+      </div>
+      <div class="items" id="items"></div>
+      <form class="row" id="tmpF" novalidate>
+        <input id="tmpIn" type="text" maxlength="30" autocomplete="off" placeholder="今日だけ持つ物（例：返す本）" aria-label="今日だけ持つ物">
+        <button class="sbtn go" type="submit">足す</button>
+      </form>
+      <div class="acts">
+        <button class="sbtn" id="reset" type="button">チェックを外す</button>
+        <button class="sbtn warn" id="missBtn" type="button" aria-expanded="false">忘れものをした</button>
+      </div>
+      <div class="missBox" id="missBox" hidden>
+        <p>何を忘れましたか？（押すと「忘れやすい」印が付きます）</p>
+        <div class="chips" id="missChips"></div>
+      </div>
+    </div>
+  </section>
+
+  <details class="box2" id="edBox">
+    <summary>このセットを直す（物を足す・並べかえ・消す）</summary>
+    <div id="edArea">
+      <div class="two" style="margin-top:6px">
+        <div><label class="lbl" for="lname">セットの名前</label><input id="lname" type="text" maxlength="16" autocomplete="off"></div>
+      </div>
+      <label class="sw"><input type="checkbox" id="daily"> 日付が変わったらチェックを外す（旅行の荷造りなど数日かけるときは外す）</label>
+      <form class="row" id="addF" novalidate style="margin-top:4px">
+        <input id="addIn" type="text" maxlength="30" autocomplete="off" placeholder="いつも持つ物を足す" aria-label="いつも持つ物を足す">
+        <button class="sbtn fill" type="submit">足す</button>
+      </form>
+      <p class="hint">「、」で区切ると、いくつかまとめて足せます。</p>
+      <div class="ed" id="ed"></div>
+      <div class="back"><button class="sbtn warn" id="delList" type="button">このセットを消す</button></div>
+    </div>
+  </details>
+
+  <section aria-labelledby="hLog">
+    <h2 id="hLog">記録 <small>そろえた日と、忘れもの</small></h2>
+    <div class="sum">
+      <div><small>この30日でそろえた</small><b class="num" id="sOk">0</b></div>
+      <div><small>この30日の忘れもの</small><b class="num" id="sMiss">0</b></div>
+    </div>
+    <div class="lg" id="log"></div>
+  </section>
+
+  <details class="box2">
+    <summary>書き出し・読み込み・ぜんぶ消す</summary>
+    <div class="back">
+      <button class="sbtn go" id="exp" type="button">書き出す（JSON）</button>
+      <label class="sbtn">読み込む<input id="imp" type="file" accept="application/json,.json"></label>
+      <button class="sbtn warn" id="wipe" type="button">ぜんぶ消す</button>
+    </div>
+    <p class="note">記録はこの端末のブラウザの中だけに保存されます。どこにも送りません。機種変更のときは書き出して、新しい端末で読み込んでください。読み込みは今のセットに足し合わせます（同じセットは重ねません）。</p>
+  </details>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* PWA：自前の置き場（GitHub Pagesなど）でだけ service worker を登録。claude.ai のArtifactの中では何もしない */
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+const KEY='mochimono-cho:v1';
+const TPL=[
+  {name:'出勤・通学',daily:true,items:['財布','スマホ','鍵','定期券・ICカード','ハンカチ','ティッシュ','社員証・学生証','お弁当・水筒','充電器']},
+  {name:'ちょっと外出',daily:true,items:['財布','スマホ','鍵','ハンカチ','エコバッグ','戸じまり','火の元・電気']},
+  {name:'ジム・運動',daily:true,items:['着替え','タオル','運動靴','水筒','会員証','イヤホン','鍵']},
+  {name:'旅行（1泊）',daily:false,items:['着替え','下着','歯ブラシ','洗面用品','充電器','モバイルバッテリー','常備薬','保険証','財布','スマホ']}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const today=()=>ymd(new Date());
+const WD='日月火水木金土';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clean=(s,n)=>String(s==null?'':s).replace(/\s+/g,' ').trim().slice(0,n);
+
+let S;
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+  if(!S||typeof S!=='object')S={};
+  if(!Array.isArray(S.lists))S.lists=[];
+  if(!Array.isArray(S.log))S.log=[];
+  S.lists.forEach(fixList);}
+function fixList(l){if(!Array.isArray(l.items))l.items=[];if(!l.chk||typeof l.chk!=='object')l.chk={d:today(),ids:[]};if(!Array.isArray(l.chk.ids))l.chk.ids=[];if(typeof l.daily!=='boolean')l.daily=true}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('保存できませんでした（容量がいっぱいかもしれません）')}}
+load();
+
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+function arm(b,label,fn){if(b.dataset.armed){fn();return}const o=b.textContent;b.dataset.armed='1';b.classList.add('armed');b.textContent=label;
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.classList.remove('armed');b.textContent=o}},3000)}
+
+const cur=()=>S.lists.find(l=>l.id===S.cur)||S.lists[0]||null;
+/* 日付が変わったら、そのセットのチェックと「今日だけ」の物を外す */
+function rollover(l){if(l.daily&&l.chk.d!==today()){l.chk={d:today(),ids:[]};l.items=l.items.filter(i=>!i.tmp);return true}return false}
+function clearChecks(l){l.chk={d:today(),ids:[]};l.items=l.items.filter(i=>!i.tmp)}
+function newList(t){const l={id:uid(),name:t.name,daily:t.daily,items:t.items.map(x=>({id:uid(),t:x,miss:0})),chk:{d:today(),ids:[]}};S.lists.push(l);S.cur=l.id;return l}
+function addLog(k,l,t){S.log.unshift({id:uid(),k,l:l.id,n:l.name,t:t||'',at:Date.now()});if(S.log.length>300)S.log.length=300}
+
+let missOpen=false;
+
+function renderTabs(){
+  const c=cur();
+  $('tabs').innerHTML=S.lists.map(l=>{const done=l.items.length&&l.items.every(i=>l.chk.ids.includes(i.id));
+    return `<button type="button" data-l="${esc(l.id)}" aria-pressed="${!!c&&l.id===c.id}">${esc(l.name)}${done?'<i>✓</i>':''}</button>`}).join('')
+    +(S.lists.length?'<button type="button" class="add" data-new="1">＋ セット</button>':'');
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.new){showStart(true);return}
+  S.cur=b.dataset.l;missOpen=false;save();showStart(false);render()});
+
+let starting=false;
+function showStart(on){starting=on;renderStart()}
+function renderStart(){
+  const show=starting||!S.lists.length;$('start').hidden=!show;
+  if(!show)return;
+  $('tpl').innerHTML=TPL.map((t,k)=>`<button type="button" data-t="${k}">${esc(t.name)}<small>${esc(t.items.slice(0,4).join('・'))} など</small></button>`).join('')
+    +'<button type="button" data-t="blank">からっぽで作る<small>名前と物を自分で入れる</small></button>'
+    +(S.lists.length?'<button type="button" data-t="cancel">やめる<small>今のセットにもどる</small></button>':'');
+}
+$('tpl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.t;
+  if(k==='cancel'){showStart(false);return}
+  let t=k==='blank'?{name:'新しいセット',daily:true,items:[]}:TPL[+k];
+  let name=t.name,n=2;while(S.lists.some(l=>l.name===name))name=t.name+n++;
+  newList(Object.assign({},t,{name}));save();starting=false;render();
+  if(k==='blank'){$('edBox').open=true;$('lname').focus();$('lname').select()}
+  toast('「'+name+'」を作りました')});
+
+function render(){
+  S.lists.forEach(l=>{if(rollover(l))save()});
+  const d=new Date();$('todayLbl').textContent=(d.getMonth()+1)+'月'+d.getDate()+'日（'+WD[d.getDay()]+'）';
+  renderTabs();renderStart();
+  const l=cur();$('chkArea').hidden=!l||starting;$('edBox').hidden=!l;
+  if(l){if(S.cur!==l.id)S.cur=l.id;renderCheck(l);renderEdit(l)}
+  renderLog();
+}
+
+function renderCheck(l){
+  const n=l.items.length,ok=l.items.filter(i=>l.chk.ids.includes(i.id)).length,done=n>0&&ok===n;
+  $('cnt').innerHTML=esc(ok)+'<small> / '+esc(n)+'</small>';
+  $('progTxt').textContent=!n?'物がまだありません。下の「このセットを直す」で足してください。':done?'ぜんぶそろいました。いってらっしゃい！':'あと '+(n-ok)+' つ';
+  $('prog').classList.toggle('done',done);
+  $('pbar').style.width=(n?ok/n*100:0)+'%';
+  $('items').innerHTML=l.items.map(i=>{const on=l.chk.ids.includes(i.id);
+    return `<button type="button" class="ck" data-i="${esc(i.id)}" aria-pressed="${on}"><span class="box" aria-hidden="true">✓</span><span class="t">${esc(i.t)}</span>${i.tmp?'<span class="tag tmp">今日だけ</span>':i.miss?'<span class="tag miss">忘れやすい×'+esc(i.miss)+'</span>':'<span></span>'}</button>`}).join('');
+  $('items').hidden=!n;
+  $('missBox').hidden=!missOpen;$('missBtn').setAttribute('aria-expanded',missOpen);
+  $('missChips').innerHTML=l.items.map(i=>`<button type="button" data-m="${esc(i.id)}">${esc(i.t)}</button>`).join('')+'<button type="button" data-m="">リストにない物</button>';
+  $('reset').disabled=!ok&&!l.items.some(i=>i.tmp);
+}
+$('items').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const l=cur();if(!l)return;
+  const id=b.dataset.i,was=l.items.length&&l.items.every(i=>l.chk.ids.includes(i.id));
+  l.chk.d=today();
+  if(l.chk.ids.includes(id))l.chk.ids=l.chk.ids.filter(x=>x!==id);else l.chk.ids.push(id);
+  const now=l.items.every(i=>l.chk.ids.includes(i.id));
+  if(now&&!was){addLog('ok',l);toast('ぜんぶそろいました')}
+  save();render();
+  const nb=$('items').querySelector(`[data-i="${CSS.escape(id)}"]`);if(nb)nb.focus()});
+$('reset').addEventListener('click',()=>{const l=cur();if(!l)return;clearChecks(l);save();render();toast('チェックを外しました')});
+$('missBtn').addEventListener('click',()=>{missOpen=!missOpen;render()});
+$('missChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const l=cur();if(!l)return;
+  const id=b.dataset.m;
+  if(!id){const t=clean(prompt('忘れた物の名前（リストに足します）')||'',30);if(!t)return;
+    l.items.push({id:uid(),t,miss:1});addLog('miss',l,t);toast('「'+t+'」をリストに足しました')}
+  else{const it=l.items.find(i=>i.id===id);if(!it)return;
+    if(it.tmp){delete it.tmp}/* 今日だけの物を忘れたら、いつもの物にする */
+    it.miss=(it.miss||0)+1;addLog('miss',l,it.t);toast('「'+it.t+'」に忘れやすい印を付けました')}
+  missOpen=false;save();render()});
+$('tmpF').addEventListener('submit',e=>{e.preventDefault();const l=cur();if(!l)return;
+  const ts=$('tmpIn').value.split(/[、,，]/).map(s=>clean(s,30)).filter(Boolean);if(!ts.length){$('tmpIn').focus();return}
+  ts.forEach(t=>l.items.push({id:uid(),t,miss:0,tmp:true}));l.chk.d=today();$('tmpIn').value='';save();render();toast('今日だけの物を足しました')});
+
+function renderEdit(l){
+  if(document.activeElement!==$('lname'))$('lname').value=l.name;
+  $('daily').checked=l.daily;
+  if(!l.items.length){$('ed').innerHTML='<div class="empty" style="margin-top:10px">まだ物がありません。上から足してください。</div>';return}
+  $('ed').innerHTML=l.items.map((i,k)=>`<div class="er"><span>${esc(i.t)}${i.tmp?'<small style="color:var(--ac)">今日だけ</small>':''}${i.miss?'<small>忘れ×'+esc(i.miss)+'</small>':''}</span>
+    <button class="sbtn" type="button" data-up="${esc(i.id)}" aria-label="${esc(i.t)}を上へ" ${k===0?'disabled':''}>↑</button>
+    <button class="sbtn" type="button" data-dn="${esc(i.id)}" aria-label="${esc(i.t)}を下へ" ${k===l.items.length-1?'disabled':''}>↓</button>
+    <button class="sbtn warn" type="button" data-del="${esc(i.id)}">消す</button></div>`).join('');
+}
+$('lname').addEventListener('change',e=>{const l=cur();if(!l)return;const v=clean(e.target.value,16);if(!v){e.target.value=l.name;return}l.name=v;save();render();toast('名前を変えました')});
+$('daily').addEventListener('change',e=>{const l=cur();if(!l)return;l.daily=e.target.checked;save();render()});
+$('addF').addEventListener('submit',e=>{e.preventDefault();const l=cur();if(!l)return;
+  const ts=$('addIn').value.split(/[、,，]/).map(s=>clean(s,30)).filter(Boolean);if(!ts.length){$('addIn').focus();return}
+  ts.forEach(t=>l.items.push({id:uid(),t,miss:0}));$('addIn').value='';save();render();$('addIn').focus();toast(ts.length+'つ足しました')});
+$('ed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const l=cur();if(!l)return;
+  const mv=(id,k)=>{const i=l.items.findIndex(x=>x.id===id),j=i+k;if(i<0||j<0||j>=l.items.length)return;[l.items[i],l.items[j]]=[l.items[j],l.items[i]];save();render();
+    const nb=$('ed').querySelector(`[data-${k<0?'up':'dn'}="${CSS.escape(id)}"]`);if(nb&&!nb.disabled)nb.focus()};
+  if(b.dataset.up)mv(b.dataset.up,-1);
+  else if(b.dataset.dn)mv(b.dataset.dn,1);
+  else if(b.dataset.del)arm(b,'もう一度',()=>{l.items=l.items.filter(i=>i.id!==b.dataset.del);l.chk.ids=l.chk.ids.filter(x=>x!==b.dataset.del);save();render();toast('消しました')})});
+$('delList').addEventListener('click',e=>{const l=cur();if(!l)return;
+  arm(e.currentTarget,'もう一度押すと「'+l.name+'」が消えます',()=>{S.lists=S.lists.filter(x=>x.id!==l.id);S.cur=S.lists[0]?S.lists[0].id:null;$('edBox').open=false;save();render();toast('セットを消しました')})});
+
+function renderLog(){
+  const since=Date.now()-30*864e5,rec=S.log.filter(g=>g.at>=since);
+  $('sOk').textContent=rec.filter(g=>g.k==='ok').length+'回';
+  $('sMiss').textContent=rec.filter(g=>g.k==='miss').length+'回';
+  if(!S.log.length){$('log').innerHTML='<div class="empty">ぜんぶそろえたときと、忘れものをしたときに、ここに残ります。</div>';return}
+  $('log').innerHTML=S.log.slice(0,20).map(g=>{const d=new Date(g.at);
+    return `<div class="lr"><span class="d num">${esc((d.getMonth()+1)+'/'+d.getDate()+' '+p2(d.getHours())+':'+p2(d.getMinutes()))}</span><span class="w">${g.k==='ok'?'<b>そろえた</b> '+esc(g.n):'<b class="m">忘れた</b> '+esc(g.t)+'<small style="color:var(--sub)">（'+esc(g.n)+'）</small>'}</span></div>`}).join('');
+}
+
+/* 書き出し・読み込み */
+$('exp').addEventListener('click',()=>{const out={app:'mochimono-cho',v:1,at:new Date().toISOString(),data:S};
+  const bl=new Blob([JSON.stringify(out,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='mochimono-cho-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('書き出しました')});
+$('imp').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const r=new FileReader();r.onload=()=>{try{const raw=JSON.parse(r.result);if(!raw||raw.app!=='mochimono-cho'||!raw.data||!Array.isArray(raw.data.lists))throw 0;
+    const have=new Set(S.lists.map(l=>l.id));let n=0;
+    raw.data.lists.forEach(l=>{if(!l||typeof l.id!=='string'||have.has(l.id)||!Array.isArray(l.items))return;
+      const items=l.items.filter(i=>i&&typeof i.id==='string'&&clean(i.t,30)).map(i=>({id:i.id.slice(0,40),t:clean(i.t,30),miss:Math.max(0,Math.min(999,parseInt(i.miss,10)||0))}));
+      S.lists.push({id:l.id.slice(0,40),name:clean(l.name,16)||'セット',daily:l.daily!==false,items,chk:{d:today(),ids:[]}});have.add(l.id);n++});
+    const hl=new Set(S.log.map(g=>g.id));
+    (Array.isArray(raw.data.log)?raw.data.log:[]).forEach(g=>{if(!g||typeof g.id!=='string'||hl.has(g.id)||(g.k!=='ok'&&g.k!=='miss')||!Number.isFinite(+g.at))return;
+      S.log.push({id:g.id.slice(0,40),k:g.k,l:String(g.l||'').slice(0,40),n:clean(g.n,16),t:clean(g.t,30),at:+g.at});hl.add(g.id)});
+    S.log.sort((a,b)=>b.at-a.at);if(S.log.length>300)S.log.length=300;
+    if(!S.cur&&S.lists[0])S.cur=S.lists[0].id;
+    save();starting=false;render();toast('セットを'+n+'つ 読み込みました')}catch(err){toast('このファイルは読み込めませんでした')}};r.readAsText(f)});
+$('wipe').addEventListener('click',e=>arm(e.currentTarget,'もう一度押すと全部消えます',()=>{localStorage.removeItem(KEY);load();starting=false;$('edBox').open=false;render();toast('ぜんぶ消しました')}));
+
+render();
+/* 日付が変わったら（開きっぱなしでも）チェックを外して表示を更新 */
+let lastD=today();
+const tick=()=>{if(today()!==lastD){lastD=today();render()}};
+setInterval(tick,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+}
+</script>
