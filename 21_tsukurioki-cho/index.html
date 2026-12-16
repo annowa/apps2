@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>つくりおき帳</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#9f1239">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="つくりおき帳">
+<!-- /PWA -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 「冷蔵庫のあのおかず、いつ作ったっけ？」に答える
+   IDEA: 作り置き・残りものを「何食分・いつまで」で残し、期限が近い順に並べる。食べたら1つずつ減らす。食べきり・捨てたを数えて、作りすぎを見直す
+   COLOUR and TYPE: 白・黒・えんじ #9f1239 / Archivo 800 + Noto Sans JP
+   LAYOUT: 上に数字3つ、いまあるもの（期限順のカード）、作った（登録）、30日のふり返り、設定 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#140a0d);--ink:light-dark(#111,#fbeef1);--sub:light-dark(#5f4f55,#c4a9b1);
+  --line:light-dark(#111,#f3dde3);--rule:light-dark(#e3d6da,#3a2329);--soft:light-dark(#fdf2f4,#1f1015);
+  --ac:light-dark(#9f1239,#fda4af);--onAc:light-dark(#fff,#3b0613);--acSoft:light-dark(#ffe4e9,#3a1520);
+  --red:light-dark(#b91c1c,#ff7b70);--amb:light-dark(#b45309,#fbbf24);--ambSoft:light-dark(#fef3c7,#33240a);
+  --blu:light-dark(#1d4ed8,#93c5fd)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:26px}
+.num{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+header{border-top:8px solid var(--ac);padding-top:12px}
+h1{font:900 clamp(28px,6vw,40px)/1.05 "Noto Sans JP",sans-serif;margin:0;letter-spacing:.02em}
+h1 span{color:var(--ac)}
+header p{margin:6px 0 0;color:var(--sub);font-size:14px;font-weight:700}
+h2{font:900 20px/1.3 "Noto Sans JP",sans-serif;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;border-bottom:3px solid var(--line);padding-bottom:6px}
+h2 small{font-weight:700;font-size:13px;color:var(--sub)}
+.hint{color:var(--sub);font-size:13px;margin:6px 0 0}
+.note{font-size:12px;color:var(--sub);margin:0}
+.lbl{font-size:13px;font-weight:700;color:var(--sub);margin:0 0 4px;display:block}
+input,select{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--rule);border-radius:0;padding:8px 10px;width:100%;min-height:48px}
+.sbtn{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;min-width:44px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.sbtn.go{border-color:var(--ac);color:var(--ac)}
+.sbtn.fill{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+.sbtn.warn{color:var(--red);border-color:var(--red)}
+.sbtn.armed{background:var(--red);border-color:var(--red);color:#fff}
+.sbtn:disabled{opacity:.4;cursor:default}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:700 15px "Noto Sans JP",sans-serif;min-height:44px;padding:0 14px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+/* 上の数字 */
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:3px solid var(--line)}
+.sum div{padding:10px 12px;display:flex;flex-direction:column}
+.sum div+div{border-left:3px solid var(--line)}
+.sum small{font-size:12px;font-weight:700;color:var(--sub)}
+.sum b{font-size:28px;line-height:1.15}
+.sum b small{font-size:.5em;color:var(--sub)}
+.sum .hot b{color:var(--red)}
+/* いまあるもの */
+.filt{margin-bottom:10px}
+.cards{display:flex;flex-direction:column;gap:10px}
+.card{border:3px solid var(--line);padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.card.over{border-color:var(--red)}
+.card.soon{border-color:var(--amb)}
+.ct{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
+.ct h3{margin:0;font:900 19px/1.3 "Noto Sans JP",sans-serif;overflow-wrap:anywhere}
+.ct h3 .pl{display:inline-block;font:700 12px/1 "Noto Sans JP",sans-serif;border:2px solid currentColor;padding:3px 6px;margin-right:6px;vertical-align:3px}
+.pl.f{color:var(--ac)}.pl.z{color:var(--blu)}
+.due{text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+.due b{font-size:22px;line-height:1.1}
+.due small{font-size:12px;font-weight:700;color:var(--sub)}
+.over .due b{color:var(--red)}.soon .due b{color:var(--amb)}
+.meta{font-size:13px;color:var(--sub);font-weight:700;display:flex;flex-wrap:wrap;gap:4px 12px}
+.meta .memo{color:var(--ink);font-weight:400;overflow-wrap:anywhere}
+.dots{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.dots i{width:16px;height:16px;border:2px solid var(--ac);display:block;border-radius:50%}
+.dots i.on{background:var(--ac)}
+.dots span{font-size:14px;font-weight:700;margin-left:6px}
+.acts{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:6px}
+.acts .sbtn{padding:0 6px;font-size:13px}
+.acts .eat{font-size:15px}
+.empty{border:2px dashed var(--rule);padding:18px;text-align:center;color:var(--sub);font-weight:700}
+/* 作った */
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form .full{grid-column:1/-1}
+.step{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;border:2px solid var(--rule)}
+.step button{border:0;background:var(--soft);color:var(--ink);font:800 22px "Archivo",sans-serif;cursor:pointer;min-height:48px}
+.step output{display:flex;align-items:center;justify-content:center;font-size:20px}
+.often button{font-size:14px}
+.add{min-height:56px;font-size:17px;width:100%}
+/* ふり返り */
+.bar{display:flex;height:22px;border:2px solid var(--line);margin:10px 0 4px}
+.bar i{display:block;height:100%}
+.bar .e{background:var(--ac)}.bar .t{background:var(--red);background:repeating-linear-gradient(45deg,var(--red) 0 6px,transparent 6px 10px)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;font-weight:700;color:var(--sub)}
+.leg b{color:var(--ink)}
+.lg{display:flex;flex-direction:column;border-top:2px solid var(--line);margin-top:12px}
+.lr{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto auto;gap:10px;padding:6px 0;border-bottom:1px solid var(--rule);align-items:center;min-height:56px}
+.lr .d{font-size:14px;color:var(--sub)}
+.lr .w{font-weight:700;overflow-wrap:anywhere}
+.lr .how{font-size:13px;font-weight:700}
+.how.t{color:var(--red)}
+/* 設定 */
+details.box2{border:2px solid var(--line);padding:2px 14px}
+details.box2[open]{padding-bottom:14px}
+details summary{cursor:pointer;font-weight:900;min-height:48px;display:flex;align-items:center}
+.cfg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px}
+.cfg .full{grid-column:1/-1}
+.back{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 0}
+.back label input{position:absolute;opacity:0;width:1px;height:1px}
+.back label:focus-within{outline:3px solid var(--ac);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px);z-index:5}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion: no-preference){html{scroll-behavior:smooth}}
+@media (prefers-reduced-motion: reduce){.toast{transition:none}}
+@media (max-width:420px){.sum b{font-size:22px}.acts{grid-template-columns:repeat(3,minmax(0,1fr))}.acts .eat{grid-column:1/-1}}
+</style>
+<div class="wrap">
+  <header>
+    <h1>つくりおき<span>帳</span></h1>
+    <p>作り置きと残りものを「何食分・いつまで」で残す。期限が近い順に並ぶので、食べ忘れが減る。</p>
+  </header>
+
+  <div class="sum">
+    <div><small>いまあるもの</small><b class="num" id="sCnt">0</b></div>
+    <div><small>残りの食数</small><b class="num" id="sPor">0</b></div>
+    <div id="sHotBox"><small>期限 今日・過ぎ</small><b class="num" id="sHot">0</b></div>
+  </div>
+
+  <section aria-labelledby="hNow">
+    <h2 id="hNow">いまあるもの <small>期限が近い順</small></h2>
+    <div class="chips filt" id="filt" role="group" aria-label="置き場所でしぼる">
+      <button type="button" data-f="all" aria-pressed="true">ぜんぶ</button>
+      <button type="button" data-f="冷蔵" aria-pressed="false">冷蔵</button>
+      <button type="button" data-f="冷凍" aria-pressed="false">冷凍</button>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section aria-labelledby="hAdd" id="addSec">
+    <h2 id="hAdd">作った・残った <small>登録する</small></h2>
+    <div class="often" id="oftenBox" hidden>
+      <span class="lbl" id="oLbl">よく作るもの（押すと前と同じ内容が入る）</span>
+      <div class="chips" id="often" role="group" aria-labelledby="oLbl"></div>
+    </div>
+    <form class="form" id="addF" novalidate style="margin-top:12px">
+      <div class="full"><label class="lbl" for="fName">名前</label><input id="fName" type="text" maxlength="30" autocomplete="off" list="names" placeholder="例：ひじき煮、カレーの残り"><datalist id="names"></datalist></div>
+      <div class="full"><span class="lbl" id="pLbl">置き場所</span><div class="chips" id="fPlace" role="group" aria-labelledby="pLbl">
+        <button type="button" data-p="冷蔵" aria-pressed="true">冷蔵</button><button type="button" data-p="冷凍" aria-pressed="false">冷凍</button></div></div>
+      <div><label class="lbl" for="fMade">作った日</label><input id="fMade" type="date"></div>
+      <div><span class="lbl" id="porLbl">何食分</span><div class="step" role="group" aria-labelledby="porLbl"><button type="button" id="porM" aria-label="1食へらす">−</button><output id="fPor" class="num">4</output><button type="button" id="porP" aria-label="1食ふやす">＋</button></div></div>
+      <div class="full"><span class="lbl" id="kLbl">日持ち（作った日から何日）</span><div class="chips" id="fKeep" role="group" aria-labelledby="kLbl"></div>
+        <p class="hint" id="dueHint"></p></div>
+      <div class="full"><label class="lbl" for="fMemo">メモ（任意）</label><input id="fMemo" type="text" maxlength="30" autocomplete="off" placeholder="例：青い容器、お弁当用"></div>
+      <div class="full"><button class="sbtn fill add" type="submit">登録する</button></div>
+    </form>
+  </section>
+
+  <section aria-labelledby="hLook">
+    <h2 id="hLook">この30日 <small>食べきった・捨てた</small></h2>
+    <div class="sum">
+      <div><small>作った・残した</small><b class="num" id="rMade">0</b></div>
+      <div><small>食べきった</small><b class="num" id="rEat">0</b></div>
+      <div><small>捨てた</small><b class="num" id="rToss">0</b></div>
+    </div>
+    <div class="bar" id="rBar" aria-hidden="true"></div>
+    <div class="leg" id="rLeg"></div>
+    <div class="lg" id="hist"></div>
+  </section>
+
+  <details class="box2" id="cfgBox">
+    <summary>日持ちのはじめの日数を直す</summary>
+    <div class="cfg">
+      <div><label class="lbl" for="cF">冷蔵（日）</label><input id="cF" type="number" inputmode="numeric" min="1" max="30"></div>
+      <div><label class="lbl" for="cZ">冷凍（日）</label><input id="cZ" type="number" inputmode="numeric" min="1" max="365"></div>
+      <p class="hint full" style="margin-top:-4px">日数は自分で決める目安です。料理や季節、保存のしかたで変わります。においや見た目がおかしいときは、期限の前でも食べないでください。</p>
+    </div>
+    <div class="back"><button class="sbtn go" id="cfgSave" type="button">この内容で保存</button></div>
+  </details>
+
+  <details class="box2">
+    <summary>書き出し・読み込み・ぜんぶ消す</summary>
+    <div class="back">
+      <button class="sbtn go" id="exp" type="button">書き出す（JSON）</button>
+      <label class="sbtn">読み込む<input id="imp" type="file" accept="application/json,.json"></label>
+      <button class="sbtn warn" id="wipe" type="button">ぜんぶ消す</button>
+    </div>
+    <p class="note">記録はこの端末のブラウザの中だけに保存されます。どこにも送りません。機種変更のときは書き出して、新しい端末で読み込んでください。読み込みは今の記録に足し合わせます（同じ記録は重ねません）。</p>
+  </details>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* PWA：自前の置き場（GitHub Pagesなど）でだけ service worker を登録。claude.ai のArtifactの中では何もしない */
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+const KEY='tsukurioki-cho:v1';
+const DEF={fridge:3,freezer:30};
+const KEEP_F=[2,3,4,5,7],KEEP_Z=[14,30,60];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const today=()=>ymd(new Date());
+const WD='日月火水木金土';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clean=(s,n)=>String(s==null?'':s).replace(/\s+/g,' ').trim().slice(0,n);
+const int=(v,lo,hi,d)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):d};
+const isD=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(pd(s));
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5); /* b - a（日） */
+const md=s=>{const d=pd(s);return (d.getMonth()+1)+'/'+d.getDate()+'（'+WD[d.getDay()]+'）'};
+const KEEP_DAYS=400;
+
+let S;
+function fixItem(x){
+  if(!x||typeof x!=='object'||typeof x.id!=='string')return null;
+  const n=clean(x.n,30);if(!n||!isD(x.made)||!isD(x.due))return null;
+  const por=int(x.por,1,20,1);
+  const it={id:x.id.slice(0,40),n,pl:x.pl==='冷凍'?'冷凍':'冷蔵',made:x.made,due:x.due,por,left:int(x.left,0,por,por),memo:clean(x.memo,30),end:null};
+  if(x.end&&isD(x.end.d))it.end={d:x.end.d,how:x.end.how==='tossed'?'tossed':'eaten'};
+  if(!it.end&&it.left===0)it.end={d:today(),how:'eaten'};
+  return it}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+  if(!S||typeof S!=='object')S={};
+  S.fridge=int(S.fridge,1,30,DEF.fridge);S.freezer=int(S.freezer,1,365,DEF.freezer);
+  S.items=Array.isArray(S.items)?S.items.map(fixItem).filter(Boolean):[];
+  trim();}
+/* 終わってから古すぎる記録は消して、容量を小さく保つ */
+function trim(){const lim=addD(today(),-KEEP_DAYS);S.items=S.items.filter(x=>!x.end||x.end.d>=lim)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('保存できませんでした（容量がいっぱいかもしれません）')}}
+load();
+
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
+function arm(b,label,fn){if(b.dataset.armed){fn();return}const o=b.textContent;b.dataset.armed='1';b.classList.add('armed');b.textContent=label;
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.classList.remove('armed');b.textContent=o}},3000)}
+
+let filt='all';
+const live=()=>S.items.filter(x=>!x.end);
+function dueText(x,td){const r=diff(td,x.due);
+  if(r<0)return{t:(-r)+'日過ぎ',c:'over'};
+  if(r===0)return{t:'今日まで',c:'over'};
+  if(r===1)return{t:'明日まで',c:'soon'};
+  return{t:'あと'+r+'日',c:r<=2?'soon':''}}
+
+function render(){
+  const td=today(),L=live();
+  $('sCnt').innerHTML=esc(L.length)+'<small>品</small>';
+  $('sPor').innerHTML=esc(L.reduce((a,x)=>a+x.left,0))+'<small>食</small>';
+  const hot=L.filter(x=>diff(td,x.due)<=0).length;
+  $('sHot').innerHTML=esc(hot)+'<small>品</small>';$('sHotBox').classList.toggle('hot',hot>0);
+  $('filt').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filt));
+  renderCards(td,L);renderForm();renderLook(td);renderCfg();
+}
+function renderCards(td,L){
+  const list=L.filter(x=>filt==='all'||x.pl===filt).sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.made<b.made?-1:1);
+  if(!list.length){$('cards').innerHTML=`<div class="empty">${L.length?'この置き場所には何もありません。':'作り置きや残りものを下の「登録する」で入れると、ここに期限が近い順に並びます。'}</div>`;return}
+  $('cards').innerHTML=list.map(x=>{const d=dueText(x,td);
+    const dots=Array.from({length:x.por},(_,i)=>`<i class="${i<x.left?'on':''}"></i>`).join('');
+    return `<article class="card ${d.c}">
+      <div class="ct"><h3><span class="pl ${x.pl==='冷凍'?'z':'f'}">${esc(x.pl)}</span>${esc(x.n)}</h3>
+        <div class="due"><b class="num">${esc(d.t)}</b><small>${esc(md(x.due))}まで</small></div></div>
+      <div class="meta"><span>${esc(md(x.made))}に作った</span>${x.memo?`<span class="memo">${esc(x.memo)}</span>`:''}</div>
+      <div class="dots" aria-label="残り${esc(x.left)}食（${esc(x.por)}食分のうち）">${dots}<span>残り ${esc(x.left)} / ${esc(x.por)}食</span></div>
+      <div class="acts">
+        <button class="sbtn fill eat" type="button" data-a="eat" data-id="${esc(x.id)}">1つ食べた</button>
+        <button class="sbtn" type="button" data-a="undo" data-id="${esc(x.id)}"${x.left>=x.por?' disabled':''}>1つもどす</button>
+        ${x.pl==='冷蔵'?`<button class="sbtn" type="button" data-a="frz" data-id="${esc(x.id)}">冷凍へ</button>`:`<button class="sbtn go" type="button" data-a="all" data-id="${esc(x.id)}">食べきった</button>`}
+        <button class="sbtn warn" type="button" data-a="toss" data-id="${esc(x.id)}">捨てた</button>
+      </div></article>`}).join('');
+}
+$('filt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filt=b.dataset.f;render()});
+$('cards').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;
+  const x=S.items.find(i=>i.id===b.dataset.id);if(!x||x.end)return;const a=b.dataset.a;
+  if(a==='eat'){x.left=Math.max(0,x.left-1);
+    if(x.left===0){x.end={d:today(),how:'eaten'};toast('「'+x.n+'」を食べきりました！')}else toast('残り '+x.left+'食');
+    save();render()}
+  else if(a==='undo'){x.left=Math.min(x.por,x.left+1);save();render();toast('1食もどしました')}
+  else if(a==='frz'){x.pl='冷凍';x.due=addD(today(),S.freezer);save();render();toast('冷凍へ移しました（'+md(x.due)+'まで）')}
+  else if(a==='all'){x.left=0;x.end={d:today(),how:'eaten'};save();render();toast('「'+x.n+'」を食べきりました！')}
+  else if(a==='toss'){arm(b,'もう一度',()=>{x.end={d:today(),how:'tossed'};save();render();toast('捨てた記録をつけました')})}
+});
+
+/* 登録フォーム */
+let F={pl:'冷蔵',por:4,keep:null};
+const keepOf=()=>F.keep||(F.pl==='冷凍'?S.freezer:S.fridge);
+function renderForm(){
+  $('fPlace').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===F.pl));
+  $('fPor').textContent=F.por;
+  const base=F.pl==='冷凍'?KEEP_Z:KEEP_F,k=keepOf();
+  const opts=[...new Set([...base,k])].sort((a,b)=>a-b);
+  $('fKeep').innerHTML=opts.map(n=>`<button type="button" data-k="${n}" aria-pressed="${n===k}">${n}日</button>`).join('');
+  $('fMade').max=today();if(!$('fMade').value)$('fMade').value=today();
+  const made=isD($('fMade').value)?$('fMade').value:today();
+  $('dueHint').textContent=md(addD(made,k))+'まで（はじめの日数は下の設定で直せます）';
+  /* よく作るもの：回数の多い順に8つ */
+  const cnt={},last={};S.items.slice().sort((a,b)=>a.made<b.made?-1:1).forEach(x=>{cnt[x.n]=(cnt[x.n]||0)+1;last[x.n]=x});
+  const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||(last[b].made>last[a].made?1:-1)).slice(0,8);
+  $('oftenBox').hidden=!top.length;
+  $('often').innerHTML=top.map((n,i)=>`<button type="button" data-o="${i}">${esc(n)}</button>`).join('');
+  $('often').dataset.names=JSON.stringify(top);
+  $('names').innerHTML=Object.keys(cnt).slice(0,50).map(n=>`<option value="${esc(n)}">`).join('');
+  oftenLast=last;
+}
+let oftenLast={};
+$('fPlace').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;F.pl=b.dataset.p;F.keep=null;renderForm()});
+$('fKeep').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;F.keep=+b.dataset.k;renderForm()});
+$('porM').addEventListener('click',()=>{F.por=Math.max(1,F.por-1);renderForm()});
+$('porP').addEventListener('click',()=>{F.por=Math.min(20,F.por+1);renderForm()});
+$('fMade').addEventListener('change',renderForm);
+$('often').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b)return;
+  const n=JSON.parse($('often').dataset.names||'[]')[+b.dataset.o];const x=oftenLast[n];if(!x)return;
+  $('fName').value=x.n;F.pl=x.pl;F.por=x.por;F.keep=Math.max(1,diff(x.made,x.due));$('fMemo').value=x.memo||'';
+  $('fMade').value=today();renderForm();toast('前と同じ内容を入れました')});
+$('addF').addEventListener('submit',e=>{e.preventDefault();
+  const n=clean($('fName').value,30);if(!n){toast('名前を入れてください');$('fName').focus();return}
+  let made=$('fMade').value;if(!isD(made)||made>today())made=today();
+  const it={id:uid(),n,pl:F.pl,made,due:addD(made,keepOf()),por:F.por,left:F.por,memo:clean($('fMemo').value,30),end:null};
+  S.items.push(it);save();
+  $('fName').value='';$('fMemo').value='';$('fMade').value=today();F.keep=null;
+  filt='all';render();toast('「'+n+'」を登録しました（'+md(it.due)+'まで）');
+  $('hNow').scrollIntoView({block:'start'})});
+
+/* ふり返り */
+function renderLook(td){
+  const from=addD(td,-29);
+  const made=S.items.filter(x=>x.made>=from).length;
+  const ended=S.items.filter(x=>x.end&&x.end.d>=from);
+  const eat=ended.filter(x=>x.end.how==='eaten').length,toss=ended.length-eat;
+  $('rMade').innerHTML=esc(made)+'<small>品</small>';$('rEat').innerHTML=esc(eat)+'<small>品</small>';$('rToss').innerHTML=esc(toss)+'<small>品</small>';
+  $('rBar').innerHTML=ended.length?`<i class="e" style="width:${eat/ended.length*100}%"></i><i class="t" style="width:${toss/ended.length*100}%"></i>`:'';
+  $('rLeg').innerHTML=ended.length?`<span>食べきり率 <b class="num">${esc(Math.round(eat/ended.length*100))}%</b></span><span>捨てた分の食数 <b class="num">${esc(ended.filter(x=>x.end.how==='tossed').reduce((a,x)=>a+x.left,0))}</b>食</span>`:'<span>食べきったり捨てたりすると、ここに割合が出ます。</span>';
+  const recent=S.items.filter(x=>x.end).sort((a,b)=>a.end.d<b.end.d?1:a.end.d>b.end.d?-1:0).slice(0,10);
+  $('hist').innerHTML=recent.map(x=>`<div class="lr"><span class="d num">${esc(md(x.end.d).replace(/（.）/,''))}</span><span class="w">${esc(x.n)}</span><span class="how ${x.end.how==='tossed'?'t':''}">${x.end.how==='tossed'?'捨てた（残り'+esc(x.left)+'食）':'食べきった'}</span><button class="sbtn" type="button" data-back="${esc(x.id)}">もどす</button></div>`).join('');
+}
+$('hist').addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(!b)return;
+  const x=S.items.find(i=>i.id===b.dataset.back);if(!x||!x.end)return;
+  x.end=null;if(x.left===0)x.left=1;save();render();toast('「'+x.n+'」をいまあるものにもどしました')});
+
+/* 設定 */
+function renderCfg(){if($('cfgBox').contains(document.activeElement))return;$('cF').value=S.fridge;$('cZ').value=S.freezer}
+$('cfgSave').addEventListener('click',()=>{S.fridge=int($('cF').value,1,30,S.fridge);S.freezer=int($('cZ').value,1,365,S.freezer);
+  F.keep=null;document.activeElement.blur();save();render();toast('保存しました（これから登録するものに使います）')});
+
+/* 書き出し・読み込み */
+$('exp').addEventListener('click',()=>{const out={app:'tsukurioki-cho',v:1,at:new Date().toISOString(),data:S};
+  const bl=new Blob([JSON.stringify(out,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='tsukurioki-cho-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('書き出しました')});
+$('imp').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const r=new FileReader();r.onload=()=>{try{const raw=JSON.parse(r.result);if(!raw||raw.app!=='tsukurioki-cho'||!raw.data||!Array.isArray(raw.data.items))throw 0;
+    const have=new Set(S.items.map(x=>x.id));let n=0;
+    raw.data.items.forEach(x=>{const it=fixItem(x);if(!it||have.has(it.id))return;S.items.push(it);have.add(it.id);n++});
+    trim();save();render();toast('記録を'+n+'件 読み込みました')}catch(err){toast('このファイルは読み込めませんでした')}};r.readAsText(f)});
+$('wipe').addEventListener('click',e=>arm(e.currentTarget,'もう一度押すと全部消えます',()=>{localStorage.removeItem(KEY);load();F={pl:'冷蔵',por:4,keep:null};render();toast('ぜんぶ消しました')}));
+
+render();
+/* 日付が変わったら（開きっぱなしでも）表示を今日に切り替える */
+let lastD=today();
+const tick=()=>{if(today()!==lastD){lastD=today();if($('fMade').value<lastD)$('fMade').value=lastD;render()}};
+setInterval(tick,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+}
+</script>
