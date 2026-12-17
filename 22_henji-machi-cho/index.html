@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>へんじ待ち帳</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#92400e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="へんじ待ち帳">
+<!-- /PWA -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 「あの件、送ってから何日たった？そろそろ聞いていい？」に答える
+   IDEA: 返事・届く物・入金など「相手しだいで待っているもの」を、待った日数と催促の目安日で並べる。催促したら記録して次の目安へ。来たら「来た」で終わり
+   COLOUR and TYPE: 白・黒・封筒の茶 #92400e / Archivo 800 + Noto Sans JP
+   LAYOUT: 上に数字3つ、待っているもの（催促どきが上）、待ちはじめる（登録）、この30日、書き出し */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#120c08);--ink:light-dark(#111,#fbf1e8);--sub:light-dark(#5e5249,#c7b3a3);
+  --line:light-dark(#111,#f3e2d3);--rule:light-dark(#e4d8cd,#3a2a1e);--soft:light-dark(#fdf6ef,#1f150d);
+  --ac:light-dark(#92400e,#fdba74);--onAc:light-dark(#fff,#3a1703);--acSoft:light-dark(#fdebd9,#3a230f);
+  --red:light-dark(#b91c1c,#ff7b70);--blu:light-dark(#1d4ed8,#93c5fd);--grn:light-dark(#15803d,#86efac)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:26px}
+.num{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+header{border-top:8px solid var(--ac);padding-top:12px}
+h1{font:900 clamp(28px,6vw,40px)/1.05 "Noto Sans JP",sans-serif;margin:0;letter-spacing:.02em}
+h1 span{color:var(--ac)}
+header p{margin:6px 0 0;color:var(--sub);font-size:14px;font-weight:700}
+h2{font:900 20px/1.3 "Noto Sans JP",sans-serif;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;border-bottom:3px solid var(--line);padding-bottom:6px}
+h2 small{font-weight:700;font-size:13px;color:var(--sub)}
+.hint{color:var(--sub);font-size:13px;margin:6px 0 0}
+.note{font-size:12px;color:var(--sub);margin:0}
+.lbl{font-size:13px;font-weight:700;color:var(--sub);margin:0 0 4px;display:block}
+input,select{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--rule);border-radius:0;padding:8px 10px;width:100%;min-height:48px}
+.sbtn{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;min-width:44px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.sbtn.go{border-color:var(--ac);color:var(--ac)}
+.sbtn.fill{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+.sbtn.warn{color:var(--red);border-color:var(--red)}
+.sbtn.armed{background:var(--red);border-color:var(--red);color:#fff}
+.sbtn:disabled{opacity:.4;cursor:default}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:700 15px "Noto Sans JP",sans-serif;min-height:44px;padding:0 14px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+/* 上の数字 */
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:3px solid var(--line)}
+.sum div{padding:10px 12px;display:flex;flex-direction:column}
+.sum div+div{border-left:3px solid var(--line)}
+.sum small{font-size:12px;font-weight:700;color:var(--sub)}
+.sum b{font-size:28px;line-height:1.15}
+.sum b small{font-size:.5em;color:var(--sub)}
+.sum .hot b{color:var(--red)}
+/* 待っているもの */
+.filt{margin-bottom:10px}
+.cards{display:flex;flex-direction:column;gap:10px}
+.card{border:3px solid var(--line);padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.card.over{border-color:var(--red)}
+.ct{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
+.ct h3{margin:0;font:900 19px/1.3 "Noto Sans JP",sans-serif;overflow-wrap:anywhere}
+.pl{display:inline-block;font:700 12px/1 "Noto Sans JP",sans-serif;border:2px solid currentColor;padding:3px 6px;margin-right:6px;vertical-align:3px;color:var(--ac)}
+.day{text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+.day b{font-size:24px;line-height:1.1}
+.day b small{font-size:.55em;color:var(--sub)}
+.day small{font-size:12px;font-weight:700;color:var(--sub)}
+.st{font-weight:900;font-size:14px}
+.st.over{color:var(--red)}.st.soon{color:var(--blu)}.st.ok{color:var(--sub)}
+.meta{font-size:13px;color:var(--sub);font-weight:700;display:flex;flex-wrap:wrap;gap:4px 12px}
+.meta .memo{color:var(--ink);font-weight:400;overflow-wrap:anywhere}
+.track{display:flex;height:10px;background:var(--soft);border:2px solid var(--rule)}
+.track i{display:block;height:100%;background:var(--ac)}
+.over .track i{background:var(--red)}
+.acts{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:6px}
+.acts .sbtn{padding:0 6px;font-size:13px}
+.acts .done{font-size:15px}
+.acts2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.acts2 .sbtn{font-size:13px;padding:0 6px}
+.empty{border:2px dashed var(--rule);padding:18px;text-align:center;color:var(--sub);font-weight:700}
+/* 待ちはじめる */
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form .full{grid-column:1/-1}
+.add{min-height:56px;font-size:17px;width:100%}
+/* ふり返り */
+.lg{display:flex;flex-direction:column;border-top:2px solid var(--line);margin-top:12px}
+.lr{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto auto;gap:10px;padding:6px 0;border-bottom:1px solid var(--rule);align-items:center;min-height:56px}
+.lr .d{font-size:14px;color:var(--sub)}
+.lr .w{font-weight:700;overflow-wrap:anywhere}
+.lr .w small{display:block;font-weight:400;color:var(--sub);font-size:12px}
+.lr .how{font-size:13px;font-weight:700;color:var(--grn)}
+.how.x{color:var(--sub)}
+.who{display:flex;flex-direction:column;margin-top:12px;border-top:2px solid var(--line)}
+.who div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px;align-items:baseline}
+.who div span:first-child{font-weight:700;overflow-wrap:anywhere}
+.who div span{color:var(--sub)}
+.who b{color:var(--ink)}
+details.box2{border:2px solid var(--line);padding:2px 14px}
+details.box2[open]{padding-bottom:14px}
+details summary{cursor:pointer;font-weight:900;min-height:48px;display:flex;align-items:center}
+.back{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 0}
+.back label input{position:absolute;opacity:0;width:1px;height:1px}
+.back label:focus-within{outline:3px solid var(--ac);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px);z-index:5}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion: no-preference){html{scroll-behavior:smooth}}
+@media (prefers-reduced-motion: reduce){.toast{transition:none}}
+@media (max-width:420px){.sum b{font-size:22px}.acts{grid-template-columns:repeat(2,minmax(0,1fr))}.acts .done{grid-column:1/-1}}
+</style>
+<div class="wrap">
+  <header>
+    <h1>へんじ<span>待ち帳</span></h1>
+    <p>返事・届く物・入金など、相手しだいで待っているものを並べる。何日待ったか、そろそろ聞いていいかが分かる。</p>
+  </header>
+
+  <div class="sum">
+    <div><small>待っているもの</small><b class="num" id="sCnt">0</b></div>
+    <div id="sHotBox"><small>催促どき</small><b class="num" id="sHot">0</b></div>
+    <div><small>いちばん長い待ち</small><b class="num" id="sMax">0</b></div>
+  </div>
+
+  <section aria-labelledby="hNow">
+    <h2 id="hNow">待っているもの <small>催促どきが上</small></h2>
+    <div class="chips filt" id="filt" role="group" aria-label="種類でしぼる"></div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section aria-labelledby="hAdd">
+    <h2 id="hAdd">待ちはじめる <small>登録する</small></h2>
+    <form class="form" id="addF" novalidate>
+      <div class="full"><span class="lbl" id="kLbl">何を待つ</span><div class="chips" id="fKind" role="group" aria-labelledby="kLbl"></div></div>
+      <div class="full"><label class="lbl" for="fName">用件</label><input id="fName" type="text" maxlength="40" autocomplete="off" placeholder="例：見積もりの返事、注文した部品、請求書の入金"></div>
+      <div><label class="lbl" for="fWho">相手（任意）</label><input id="fWho" type="text" maxlength="20" autocomplete="off" list="whos" placeholder="例：取引先、大家さん"><datalist id="whos"></datalist></div>
+      <div><label class="lbl" for="fSince">送った・頼んだ日</label><input id="fSince" type="date"></div>
+      <div class="full"><span class="lbl" id="wLbl">何日待ったら聞くか</span><div class="chips" id="fWait" role="group" aria-labelledby="wLbl"></div>
+        <p class="hint" id="nextHint"></p></div>
+      <div class="full"><label class="lbl" for="fMemo">メモ（任意）</label><input id="fMemo" type="text" maxlength="40" autocomplete="off" placeholder="例：メールで送付、期限は月末"></div>
+      <div class="full"><button class="sbtn fill add" type="submit">待ちはじめる</button></div>
+    </form>
+  </section>
+
+  <section aria-labelledby="hLook">
+    <h2 id="hLook">この30日 <small>来た・済んだもの</small></h2>
+    <div class="sum">
+      <div><small>来た・済んだ</small><b class="num" id="rDone">0</b></div>
+      <div><small>平均の待ち</small><b class="num" id="rAvg">-</b></div>
+      <div><small>催促した</small><b class="num" id="rNud">0</b></div>
+    </div>
+    <div class="who" id="whoList"></div>
+    <div class="lg" id="hist"></div>
+  </section>
+
+  <details class="box2">
+    <summary>書き出し・読み込み・ぜんぶ消す</summary>
+    <div class="back">
+      <button class="sbtn go" id="exp" type="button">書き出す（JSON）</button>
+      <label class="sbtn">読み込む<input id="imp" type="file" accept="application/json,.json"></label>
+      <button class="sbtn warn" id="wipe" type="button">ぜんぶ消す</button>
+    </div>
+    <p class="note">記録はこの端末のブラウザの中だけに保存されます。どこにも送りません。機種変更のときは書き出して、新しい端末で読み込んでください。読み込みは今の記録に足し合わせます（同じ記録は重ねません）。</p>
+  </details>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* PWA：自前の置き場（GitHub Pagesなど）でだけ service worker を登録。claude.ai のArtifactの中では何もしない */
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+const KEY='henji-machi-cho:v1';
+const KINDS=['返事','届く','入金','その他'];
+const DEFW={'返事':3,'届く':7,'入金':5,'その他':3};
+const WAITS=[1,2,3,5,7,14];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const today=()=>ymd(new Date());
+const WD='日月火水木金土';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clean=(s,n)=>String(s==null?'':s).replace(/\s+/g,' ').trim().slice(0,n);
+const int=(v,lo,hi,d)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):d};
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)};
+const isD=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(pd(s));
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5); /* b - a（日） */
+const md=s=>{const d=pd(s);return (d.getMonth()+1)+'/'+d.getDate()+'（'+WD[d.getDay()]+'）'};
+const KEEP_DAYS=400;
+
+let S;
+function fixItem(x){
+  if(!x||typeof x!=='object'||typeof x.id!=='string')return null;
+  const n=clean(x.n,40);if(!n||!isD(x.since))return null;
+  const it={id:x.id.slice(0,40),n,who:clean(x.who,20),kind:KINDS.includes(x.kind)?x.kind:'その他',since:x.since,
+    wait:int(x.wait,1,60,3),next:isD(x.next)?x.next:addD(x.since,int(x.wait,1,60,3)),
+    nudges:Array.isArray(x.nudges)?x.nudges.filter(isD).slice(-50):[],memo:clean(x.memo,40),end:null};
+  if(x.end&&isD(x.end.d))it.end={d:x.end.d,how:x.end.how==='drop'?'drop':'done'};
+  return it}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+  if(!S||typeof S!=='object')S={};
+  S.items=Array.isArray(S.items)?S.items.map(fixItem).filter(Boolean):[];
+  trim();}
+/* 終わってから古すぎる記録は消して、容量を小さく保つ */
+function trim(){const lim=addD(today(),-KEEP_DAYS);S.items=S.items.filter(x=>!x.end||x.end.d>=lim)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('保存できませんでした（容量がいっぱいかもしれません）')}}
+load();
+
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
+function arm(b,label,fn){if(b.dataset.armed){fn();return}const o=b.textContent;b.dataset.armed='1';b.classList.add('armed');b.textContent=label;
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.classList.remove('armed');b.textContent=o}},3000)}
+
+let filt='all';
+const live=()=>S.items.filter(x=>!x.end);
+function stText(x,td){const r=diff(td,x.next);
+  if(r<0)return{t:'催促どき（目安を'+(-r)+'日過ぎ）',c:'over'};
+  if(r===0)return{t:'今日が聞きどき',c:'over'};
+  if(r===1)return{t:'明日が聞きどき',c:'soon'};
+  return{t:'あと'+r+'日待つ',c:'ok'}}
+
+function render(){
+  const td=today(),L=live();
+  $('sCnt').innerHTML=esc(L.length)+'<small>件</small>';
+  const hot=L.filter(x=>diff(td,x.next)<=0).length;
+  $('sHot').innerHTML=esc(hot)+'<small>件</small>';$('sHotBox').classList.toggle('hot',hot>0);
+  const mx=L.reduce((a,x)=>Math.max(a,diff(x.since,td)),0);
+  $('sMax').innerHTML=esc(mx)+'<small>日</small>';
+  const cnt={};L.forEach(x=>cnt[x.kind]=(cnt[x.kind]||0)+1);
+  if(filt!=='all'&&!cnt[filt])filt='all';
+  $('filt').innerHTML=[`<button type="button" data-f="all" aria-pressed="${filt==='all'}">ぜんぶ</button>`]
+    .concat(KINDS.filter(k=>cnt[k]).map(k=>`<button type="button" data-f="${esc(k)}" aria-pressed="${filt===k}">${esc(k)} ${esc(cnt[k])}</button>`)).join('');
+  $('filt').hidden=Object.keys(cnt).length<2;
+  renderCards(td,L);renderForm();renderLook(td);
+}
+function renderCards(td,L){
+  const list=L.filter(x=>filt==='all'||x.kind===filt).sort((a,b)=>a.next<b.next?-1:a.next>b.next?1:a.since<b.since?-1:1);
+  if(!list.length){$('cards').innerHTML=`<div class="empty">${L.length?'この種類のものはありません。':'返事やお届けを待ちはじめたら、下の「待ちはじめる」で入れてください。催促どきが近い順に並びます。'}</div>`;return}
+  $('cards').innerHTML=list.map(x=>{const s=stText(x,td),days=diff(x.since,td),last=x.nudges[x.nudges.length-1];
+    const span=Math.max(1,diff(last||x.since,x.next)),gone=diff(last||x.since,td);
+    const pct=Math.max(0,Math.min(100,gone/span*100));
+    return `<article class="card ${s.c==='over'?'over':''}">
+      <div class="ct"><h3><span class="pl">${esc(x.kind)}</span>${esc(x.n)}</h3>
+        <div class="day"><b class="num">${esc(days)}<small>日目</small></b><small>${esc(md(x.since))}から</small></div></div>
+      <div class="st ${s.c}">${esc(s.t)}</div>
+      <div class="track" aria-hidden="true"><i style="width:${pct}%"></i></div>
+      <div class="meta">${x.who?`<span>相手：${esc(x.who)}</span>`:''}<span>聞く目安 ${esc(md(x.next))}</span>${x.nudges.length?`<span>催促 ${esc(x.nudges.length)}回（最後 ${esc(md(last))}）</span>`:''}${x.memo?`<span class="memo">${esc(x.memo)}</span>`:''}</div>
+      <div class="acts">
+        <button class="sbtn fill done" type="button" data-a="done" data-id="${esc(x.id)}">${x.kind==='届く'?'届いた':x.kind==='入金'?'入金された':x.kind==='返事'?'返事が来た':'済んだ'}</button>
+        <button class="sbtn go" type="button" data-a="nudge" data-id="${esc(x.id)}">催促した</button>
+        <button class="sbtn" type="button" data-a="later" data-id="${esc(x.id)}">あと2日待つ</button>
+      </div>
+      <div class="acts2">
+        <button class="sbtn" type="button" data-a="copy" data-id="${esc(x.id)}">催促の文をコピー</button>
+        <button class="sbtn warn" type="button" data-a="drop" data-id="${esc(x.id)}">待つのをやめる</button>
+      </div></article>`}).join('');
+}
+/* 催促の下書き。名前や用件は本人が入れたものだけ使う */
+function nudgeText(x){
+  const to=x.who?x.who+'\n\n':'';
+  const when=md(x.since).replace(/（.）/,'');
+  const body={'返事':`${when}にお送りした「${x.n}」の件、その後いかがでしょうか。\nお忙しいところ恐れ入りますが、ご確認いただけますと幸いです。`,
+    '届く':`${when}にお願いした「${x.n}」ですが、まだ手元に届いていないようです。\nお手数ですが、発送の状況を教えていただけますでしょうか。`,
+    '入金':`${when}にお送りした「${x.n}」について、ご入金の確認がまだ取れておりません。\n行き違いでしたら申し訳ありません。ご確認をお願いいたします。`,
+    'その他':`${when}にお願いした「${x.n}」の件、その後いかがでしょうか。\nお手すきの際にご確認いただけますと幸いです。`}[x.kind];
+  return to+body}
+function copyText(t){
+  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t);
+  return new Promise((ok,ng)=>{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();
+    try{document.execCommand('copy')?ok():ng()}catch(e){ng()}a.remove()})}
+$('filt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filt=b.dataset.f;render()});
+$('cards').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;
+  const x=S.items.find(i=>i.id===b.dataset.id);if(!x||x.end)return;const a=b.dataset.a,td=today();
+  if(a==='done'){x.end={d:td,how:'done'};save();render();toast('「'+x.n+'」済み！ '+diff(x.since,td)+'日待ちました')}
+  else if(a==='nudge'){if(x.nudges[x.nudges.length-1]!==td)x.nudges.push(td);x.next=addD(td,x.wait);save();render();toast('催促を記録しました。次の目安は'+md(x.next))}
+  else if(a==='later'){x.next=addD(x.next>td?x.next:td,2);save();render();toast('目安を'+md(x.next)+'にしました')}
+  else if(a==='copy'){copyText(nudgeText(x)).then(()=>toast('催促の文をコピーしました（送ったら「催促した」を押す）'),()=>toast('コピーできませんでした'))}
+  else if(a==='drop'){arm(b,'もう一度',()=>{x.end={d:td,how:'drop'};save();render();toast('待つのをやめました')})}
+});
+
+/* 登録フォーム */
+let F={kind:'返事',wait:null};
+const waitOf=()=>F.wait||DEFW[F.kind];
+function renderForm(){
+  $('fKind').innerHTML=KINDS.map(k=>`<button type="button" data-k="${esc(k)}" aria-pressed="${k===F.kind}">${esc(k)}</button>`).join('');
+  const w=waitOf();
+  $('fWait').innerHTML=[...new Set([...WAITS,w])].sort((a,b)=>a-b).map(n=>`<button type="button" data-w="${n}" aria-pressed="${n===w}">${n}日</button>`).join('');
+  $('fSince').max=today();if(!$('fSince').value)$('fSince').value=today();
+  const s=isD($('fSince').value)?$('fSince').value:today();
+  const nx=addD(s,w),r=diff(today(),nx);
+  $('nextHint').textContent=md(nx)+'に聞く目安'+(r<0?'（もう過ぎています）':r===0?'（今日）':'');
+  const whos=[...new Set(S.items.slice().sort((a,b)=>a.since<b.since?1:-1).map(x=>x.who).filter(Boolean))].slice(0,50);
+  $('whos').innerHTML=whos.map(n=>`<option value="${esc(n)}">`).join('');
+}
+$('fKind').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;F.kind=b.dataset.k;F.wait=null;renderForm()});
+$('fWait').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;F.wait=+b.dataset.w;renderForm()});
+$('fSince').addEventListener('change',renderForm);
+$('addF').addEventListener('submit',e=>{e.preventDefault();
+  const n=clean($('fName').value,40);if(!n){toast('用件を入れてください');$('fName').focus();return}
+  let since=$('fSince').value;if(!isD(since)||since>today())since=today();
+  const w=waitOf();
+  const it={id:uid(),n,who:clean($('fWho').value,20),kind:F.kind,since,wait:w,next:addD(since,w),nudges:[],memo:clean($('fMemo').value,40),end:null};
+  S.items.push(it);save();
+  $('fName').value='';$('fWho').value='';$('fMemo').value='';$('fSince').value=today();F.wait=null;
+  filt='all';render();toast('「'+n+'」を待ちはじめました（'+md(it.next)+'に聞く目安）');
+  $('hNow').scrollIntoView({block:'start'})});
+
+/* ふり返り */
+function renderLook(td){
+  const from=addD(td,-29);
+  const done=S.items.filter(x=>x.end&&x.end.how==='done'&&x.end.d>=from);
+  $('rDone').innerHTML=esc(done.length)+'<small>件</small>';
+  $('rAvg').innerHTML=done.length?esc((done.reduce((a,x)=>a+diff(x.since,x.end.d),0)/done.length).toFixed(1))+'<small>日</small>':'-';
+  const nud=S.items.reduce((a,x)=>a+x.nudges.filter(d=>d>=from).length,0);
+  $('rNud').innerHTML=esc(nud)+'<small>回</small>';
+  /* 相手ごと：済んだのが2件以上ある相手だけ、平均の待ち日数（短い順） */
+  const by={};S.items.filter(x=>x.end&&x.end.how==='done'&&x.who).forEach(x=>{(by[x.who]=by[x.who]||[]).push(diff(x.since,x.end.d))});
+  const rows=Object.keys(by).filter(k=>by[k].length>=2).map(k=>({k,n:by[k].length,a:by[k].reduce((p,q)=>p+q,0)/by[k].length})).sort((a,b)=>a.a-b.a).slice(0,8);
+  $('whoList').innerHTML=rows.length?`<p class="hint" style="margin:8px 0 0">相手ごとの平均の待ち（これまで・2件以上）</p>`+rows.map(r=>`<div><span>${esc(r.k)}</span><span><b class="num">${esc(r.a.toFixed(1))}</b>日</span><span>${esc(r.n)}件</span></div>`).join(''):'';
+  const recent=S.items.filter(x=>x.end).sort((a,b)=>a.end.d<b.end.d?1:a.end.d>b.end.d?-1:0).slice(0,10);
+  $('hist').innerHTML=recent.map(x=>`<div class="lr"><span class="d num">${esc(md(x.end.d).replace(/（.）/,''))}</span><span class="w">${esc(x.n)}${x.who?`<small>${esc(x.who)}</small>`:''}</span><span class="how ${x.end.how==='drop'?'x':''}">${x.end.how==='drop'?'やめた':esc(diff(x.since,x.end.d))+'日で済み'}</span><button class="sbtn" type="button" data-back="${esc(x.id)}">もどす</button></div>`).join('');
+}
+$('hist').addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(!b)return;
+  const x=S.items.find(i=>i.id===b.dataset.back);if(!x||!x.end)return;
+  x.end=null;save();render();toast('「'+x.n+'」を待っているものにもどしました')});
+
+/* 書き出し・読み込み */
+$('exp').addEventListener('click',()=>{const out={app:'henji-machi-cho',v:1,at:new Date().toISOString(),data:S};
+  const bl=new Blob([JSON.stringify(out,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='henji-machi-cho-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('書き出しました')});
+$('imp').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const r=new FileReader();r.onload=()=>{try{const raw=JSON.parse(r.result);if(!raw||raw.app!=='henji-machi-cho'||!raw.data||!Array.isArray(raw.data.items))throw 0;
+    const have=new Set(S.items.map(x=>x.id));let n=0;
+    raw.data.items.forEach(x=>{const it=fixItem(x);if(!it||have.has(it.id))return;S.items.push(it);have.add(it.id);n++});
+    trim();save();render();toast('記録を'+n+'件 読み込みました')}catch(err){toast('このファイルは読み込めませんでした')}};r.readAsText(f)});
+$('wipe').addEventListener('click',e=>arm(e.currentTarget,'もう一度押すと全部消えます',()=>{localStorage.removeItem(KEY);load();F={kind:'返事',wait:null};filt='all';render();toast('ぜんぶ消しました')}));
+
+render();
+/* 日付が変わったら（開きっぱなしでも）表示を今日に切り替える */
+let lastD=today();
+const tick=()=>{if(today()!==lastD){lastD=today();if($('fSince').value<lastD&&!document.activeElement.closest('form'))$('fSince').value=lastD;render()}};
+setInterval(tick,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+}
+</script>

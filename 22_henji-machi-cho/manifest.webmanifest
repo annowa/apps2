@@ -1,0 +1,17 @@
+{
+  "name": "へんじ待ち帳",
+  "short_name": "へんじ待ち",
+  "description": "返事・届く物・入金など、待っているものを何日目かで並べる。催促どきが分かり、催促の文もコピーできる",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#92400e",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
