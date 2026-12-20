@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ならべタイマー</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#c92a2a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ならべタイマー">
+<!-- /PWA -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 「パスタはあと何分？卵はもう上げていい？」に、ひと目で答える
+   IDEA: 料理で同時に動くタイマーを、いくつでも並べて計る。よく使う時間はボタンにしてワンタップで開始
+   COLOUR and TYPE: 白・黒・パプリカの赤 #c92a2a、できた＝黄 / Archivo 800 + Noto Sans JP
+   LAYOUT: できたの帯（上に固定）、いま計っているもの、ワンタップで始める、時間を決めて始める、音とバイブ、この30日、書き出し */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#140b0b);--ink:light-dark(#111,#fbeeee);--sub:light-dark(#5f5050,#c9b1b1);
+  --line:light-dark(#111,#f5e1e1);--rule:light-dark(#e6d6d6,#3d2525);--soft:light-dark(#fdf3f3,#221212);
+  --ac:light-dark(#c92a2a,#ff9b9b);--onAc:light-dark(#fff,#3b0808);--acSoft:light-dark(#fde2e2,#3b1616);
+  --yel:#facc15;--onYel:#111;--grn:light-dark(#15803d,#86efac)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:26px}
+.num{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+header{border-top:8px solid var(--ac);padding-top:12px}
+h1{font:900 clamp(28px,6vw,40px)/1.05 "Noto Sans JP",sans-serif;margin:0;letter-spacing:.02em}
+h1 span{color:var(--ac)}
+header p{margin:6px 0 0;color:var(--sub);font-size:14px;font-weight:700}
+h2{font:900 20px/1.3 "Noto Sans JP",sans-serif;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;border-bottom:3px solid var(--line);padding-bottom:6px}
+h2 small{font-weight:700;font-size:13px;color:var(--sub)}
+.hint{color:var(--sub);font-size:13px;margin:6px 0 0}
+.note{font-size:12px;color:var(--sub);margin:0}
+.lbl{font-size:13px;font-weight:700;color:var(--sub);margin:0 0 4px;display:block}
+input{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--rule);border-radius:0;padding:8px 10px;width:100%;min-height:48px}
+.sbtn{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;min-width:44px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.sbtn.go{border-color:var(--ac);color:var(--ac)}
+.sbtn.fill{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+.sbtn.warn{color:var(--ac);border-color:var(--ac)}
+.sbtn.armed{background:var(--ac);border-color:var(--ac);color:var(--onAc)}
+.sbtn:disabled{opacity:.4;cursor:default}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:700 15px "Noto Sans JP",sans-serif;min-height:44px;padding:0 14px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+/* できたの帯 */
+.ring{position:sticky;top:0;z-index:4;background:var(--yel);color:var(--onYel);border-bottom:3px solid #111;padding:10px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.ring b{font:900 18px/1.3 "Noto Sans JP",sans-serif;overflow-wrap:anywhere}
+.ring div{display:flex;gap:6px}
+.ring .sbtn{border-color:#111;background:#fff;color:#111}
+.ring .sbtn.fill{background:#111;color:#fff}
+/* いま計っている */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+.card{border:3px solid var(--line);padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.card h3{margin:0;font:900 18px/1.3 "Noto Sans JP",sans-serif;overflow-wrap:anywhere;display:flex;justify-content:space-between;gap:8px}
+.card h3 small{font:700 12px/1.6 "Noto Sans JP",sans-serif;color:var(--sub);white-space:nowrap}
+.left{font-size:clamp(44px,13vw,60px);line-height:1;letter-spacing:.01em}
+.card.paused .left{color:var(--sub)}
+.card.done{background:var(--yel);color:var(--onYel);border-color:#111}
+.card.done h3 small{color:#333}
+.track{display:flex;height:10px;background:var(--soft);border:2px solid var(--rule)}
+.track i{display:block;height:100%;background:var(--ac)}
+.done .track{background:#fff;border-color:#111}.done .track i{background:#111}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.acts .sbtn{padding:0 6px}
+.done .acts .sbtn{border-color:#111;background:#fff;color:#111}
+.done .acts .sbtn.fill{background:#111;color:#fff;grid-column:span 2;font-size:17px}
+.empty{border:2px dashed var(--rule);padding:18px;text-align:center;color:var(--sub);font-weight:700}
+/* ワンタップ */
+.pre{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px}
+.pre button.p{font:700 15px/1.3 "Noto Sans JP",sans-serif;min-height:72px;padding:8px 10px;border:3px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;overflow-wrap:anywhere}
+.pre button.p b{font-size:22px;color:var(--ac);line-height:1.1}
+.pre button.p:active{background:var(--acSoft)}
+.ed{display:flex;flex-direction:column;border-top:2px solid var(--line)}
+.ed div{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule)}
+.ed span{font-weight:700;overflow-wrap:anywhere}
+.ed span small{color:var(--sub);margin-left:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+/* 時間を決める */
+.dial{border:3px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:10px}
+.dial .show{font-size:clamp(48px,14vw,64px);line-height:1;text-align:center}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.steps .sbtn{padding:0 4px;font-size:15px}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
+.big{min-height:56px;font-size:17px}
+/* ふり返り */
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:3px solid var(--line)}
+.sum div{padding:10px 12px;display:flex;flex-direction:column}
+.sum div+div{border-left:3px solid var(--line)}
+.sum small{font-size:12px;font-weight:700;color:var(--sub)}
+.sum b{font-size:28px;line-height:1.15}
+.sum b small{font-size:.5em;color:var(--sub)}
+.tops{display:flex;flex-direction:column;margin-top:12px;border-top:2px solid var(--line)}
+.tops div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px;align-items:baseline}
+.tops div span:first-child{font-weight:700;overflow-wrap:anywhere}
+.tops div span{color:var(--sub)}
+.tops b{color:var(--ink)}
+.lg{display:flex;flex-direction:column;border-top:2px solid var(--line);margin-top:12px}
+.lr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule);align-items:center;font-size:14px}
+.lr .d{color:var(--sub)}
+.lr .w{font-weight:700;overflow-wrap:anywhere}
+details.box2{border:2px solid var(--line);padding:2px 14px}
+details.box2[open]{padding-bottom:14px}
+details summary{cursor:pointer;font-weight:900;min-height:48px;display:flex;align-items:center}
+.back{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 0}
+.back label input{position:absolute;opacity:0;width:1px;height:1px}
+.back label:focus-within{outline:3px solid var(--ac);outline-offset:2px}
+.set{display:flex;flex-direction:column;gap:12px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px);z-index:5}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion: no-preference){
+  html{scroll-behavior:smooth}
+  .card.done{animation:blink 1s steps(2,jump-none) infinite}
+  @keyframes blink{50%{background:#fff3b0}}
+}
+@media (prefers-reduced-motion: reduce){.toast{transition:none}}
+@media (max-width:420px){.sum b{font-size:22px}}
+</style>
+<div class="ring" id="ring" hidden role="alert">
+  <b id="ringT"></b>
+  <div><button class="sbtn" id="ringMute" type="button">音だけ止める</button><button class="sbtn fill" id="ringAll" type="button">ぜんぶ止める</button></div>
+</div>
+<div class="wrap">
+  <header>
+    <h1>ならべ<span>タイマー</span></h1>
+    <p>パスタ・ゆで卵・ごはんの蒸らしなど、いくつものタイマーを同時に並べて計る。よく使う時間はボタンでワンタップ。</p>
+  </header>
+
+  <section aria-labelledby="hNow">
+    <h2 id="hNow">いま計っている <small id="nowCnt"></small></h2>
+    <div class="cards" id="cards"></div>
+    <p class="hint">スマホは画面を消したり、ほかのアプリに切り替えたりすると音が鳴らないことがあります。料理中はこの画面を開いたままにしてください（下の「音とバイブ」で画面を消さない設定もできます）。</p>
+  </section>
+
+  <section aria-labelledby="hPre">
+    <h2 id="hPre">ワンタップで始める <small>押すとすぐ計りはじめる</small></h2>
+    <div class="pre" id="pre"></div>
+    <div class="row"><button class="sbtn" id="edT" type="button" aria-expanded="false">ボタンを並べかえ・消す</button></div>
+    <div class="ed" id="ed" hidden></div>
+  </section>
+
+  <section aria-labelledby="hDial">
+    <h2 id="hDial">時間を決めて始める</h2>
+    <div class="dial">
+      <div><label class="lbl" for="cName">何を計る（任意）</label><input id="cName" type="text" maxlength="20" autocomplete="off" list="names" placeholder="例：煮物、オーブン、ほうれん草"><datalist id="names"></datalist></div>
+      <div class="show num" id="cShow" aria-live="polite">0:00</div>
+      <div class="steps" role="group" aria-label="時間を足す">
+        <button class="sbtn" type="button" data-s="600">+10分</button>
+        <button class="sbtn" type="button" data-s="300">+5分</button>
+        <button class="sbtn" type="button" data-s="60">+1分</button>
+        <button class="sbtn" type="button" data-s="10">+10秒</button>
+        <button class="sbtn" type="button" data-s="-60">−1分</button>
+        <button class="sbtn" type="button" data-s="-10">−10秒</button>
+        <button class="sbtn" type="button" data-s="30">+30秒</button>
+        <button class="sbtn warn" type="button" data-s="0">0にする</button>
+      </div>
+      <div class="two">
+        <button class="sbtn fill big" id="cGo" type="button">この時間で始める</button>
+        <button class="sbtn go big" id="cAdd" type="button">ボタンに登録</button>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="hSet">
+    <h2 id="hSet">音とバイブ</h2>
+    <div class="set">
+      <div><span class="lbl" id="vLbl">音の大きさ</span><div class="chips" id="vol" role="group" aria-labelledby="vLbl"></div></div>
+      <div><span class="lbl" id="oLbl">鳴らすもの</span><div class="chips" id="opts" role="group" aria-labelledby="oLbl"></div></div>
+      <div class="row" style="margin:0"><button class="sbtn go" id="test" type="button">ためしに鳴らす</button></div>
+      <p class="note">はじめに画面のどこかを1回さわると音が出せるようになります（ブラウザのしくみ）。消音モードのときは鳴らないことがあります。</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="hLook">
+    <h2 id="hLook">この30日 <small>最後まで計ったもの</small></h2>
+    <div class="sum">
+      <div><small>計った回数</small><b class="num" id="rCnt">0</b></div>
+      <div><small>合計の時間</small><b class="num" id="rSum">0</b></div>
+      <div><small>使った日</small><b class="num" id="rDays">0</b></div>
+    </div>
+    <div class="tops" id="tops"></div>
+    <div class="lg" id="hist"></div>
+  </section>
+
+  <details class="box2">
+    <summary>書き出し・読み込み・ぜんぶ消す</summary>
+    <div class="back">
+      <button class="sbtn go" id="exp" type="button">書き出す（JSON）</button>
+      <label class="sbtn">読み込む<input id="imp" type="file" accept="application/json,.json"></label>
+      <button class="sbtn warn" id="wipe" type="button">ぜんぶ消す</button>
+    </div>
+    <p class="note">ボタンと記録はこの端末のブラウザの中だけに保存されます。どこにも送りません。機種変更のときは書き出して、新しい端末で読み込んでください。読み込みは今のボタンと記録に足し合わせます（同じものは重ねません）。</p>
+  </details>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* PWA：自前の置き場（GitHub Pagesなど）でだけ service worker を登録。claude.ai のArtifactの中では何もしない */
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+const KEY='narabe-timer:v1';
+const MAXS=6*3600-1;          /* 1つのタイマーは 5:59:59 まで */
+const RING_MS=60000;          /* 音は1分で止める（カードは「止める」まで黄色のまま） */
+const DEF=[['ゆで卵（半熟）',390],['ゆで卵（かため）',600],['パスタ',540],['ごはんの蒸らし',600],['カップめん',180],['紅茶',180],['煮込み',1200],['青菜をゆでる',60]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clean=(s,n)=>String(s==null?'':s).replace(/\s+/g,' ').trim().slice(0,n);
+const int=(v,lo,hi,d)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):d};
+/* 秒 → 9:00 / 1:05:00 */
+const fmt=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+':'+p2(m)+':'+p2(x):m+':'+p2(x)};
+/* 秒 → 9分 / 6分30秒 / 1時間5分 */
+const fmtJ=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+'時間':'')+(m?m+'分':'')+(x?x+'秒':'')||'0秒'};
+const KEEP_MS=400*864e5;
+
+let S;
+function fixP(x){if(!x||typeof x!=='object')return null;const n=clean(x.n,20),sec=int(x.sec,1,MAXS,0);if(!n||!sec)return null;
+  return{id:typeof x.id==='string'&&x.id?x.id.slice(0,40):uid(),n,sec}}
+function fixT(x){if(!x||typeof x!=='object'||typeof x.id!=='string')return null;const n=clean(x.n,20)||'タイマー',sec=int(x.sec,1,MAXS+3600,0);if(!sec)return null;
+  const t={id:x.id.slice(0,40),n,sec,end:null,left:null,done:!!x.done,doneAt:Number.isFinite(x.doneAt)?x.doneAt:null};
+  if(!t.done){if(Number.isFinite(x.end))t.end=x.end;else if(Number.isFinite(x.left))t.left=Math.max(0,x.left);else return null}
+  return t}
+function fixL(x){if(!x||typeof x!=='object'||!Number.isFinite(x.t))return null;const n=clean(x.n,20)||'タイマー',sec=int(x.sec,1,MAXS+3600,0);if(!sec)return null;return{t:x.t,n,sec}}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+  if(!S||typeof S!=='object')S={};
+  S.presets=Array.isArray(S.presets)?S.presets.map(fixP).filter(Boolean):DEF.map(([n,sec])=>({id:uid()+n.length,n,sec}));
+  S.timers=Array.isArray(S.timers)?S.timers.map(fixT).filter(Boolean):[];
+  S.log=Array.isArray(S.log)?S.log.map(fixL).filter(Boolean):[];
+  const st=S.set&&typeof S.set==='object'?S.set:{};
+  S.set={vol:int(st.vol,1,3,2),vib:st.vib!==false,wake:!!st.wake};
+  trim()}
+/* 古すぎる記録は消して、容量を小さく保つ */
+function trim(){const lim=Date.now()-KEEP_MS;S.log=S.log.filter(x=>x.t>=lim).sort((a,b)=>a.t-b.t).slice(-3000)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('保存できませんでした（容量がいっぱいかもしれません）')}}
+load();
+
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
+function arm(b,label,fn){if(b.dataset.armed){fn();return}const o=b.textContent;b.dataset.armed='1';b.classList.add('armed');b.textContent=label;
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.classList.remove('armed');b.textContent=o}},3000)}
+
+/* ---- 音 ---- ブラウザは「さわってから」でないと音を出せないので、最初のタップで準備する */
+let ac=null;
+function audioReady(){
+  if(!ac){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    try{ac=new AC();const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(0)}catch(e){ac=null;return}}
+  if(ac.state==='suspended')ac.resume().catch(()=>{})}
+document.addEventListener('pointerdown',audioReady,{passive:true});
+document.addEventListener('keydown',audioReady);
+function beep(){
+  if(ac){if(ac.state==='suspended')ac.resume().catch(()=>{});
+    const g0=[0,.06,.18,.45][S.set.vol],now=ac.currentTime;
+    for(let i=0;i<3;i++){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=i===2?1175:880;
+      const t=now+i*.18;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(g0,t+.01);g.gain.setValueAtTime(g0,t+.1);g.gain.linearRampToValueAtTime(0,t+.13);
+      o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.15)}}
+  if(S.set.vib&&navigator.vibrate)try{navigator.vibrate([200,100,200])}catch(e){}}
+let ringUntil=0,lastBeep=0;
+
+/* ---- タイマー ---- */
+const remain=(t,now)=>t.done?0:t.end!=null?(t.end-now)/1000:t.left/1000;
+function start(n,sec){audioReady();
+  const t={id:uid(),n:clean(n,20)||'タイマー',sec,end:Date.now()+sec*1000,left:null,done:false,doneAt:null};
+  S.timers.push(t);save();render();toast('「'+t.n+'」'+fmtJ(sec)+'を計りはじめました')}
+/* 時間になったものを「できた」にして記録する。開いていない間に終わったものは、1分以内なら鳴らす */
+function check(){const now=Date.now();let hit=false,ring=false;
+  S.timers.forEach(t=>{if(!t.done&&t.end!=null&&t.end<=now){t.done=true;t.doneAt=t.end;t.end=null;S.log.push({t:t.doneAt,n:t.n,sec:t.sec});hit=true;if(now-t.doneAt<RING_MS)ring=true}});
+  if(hit){trim();save();if(ring){ringUntil=now+RING_MS;lastBeep=0}render()}
+  return hit}
+
+const ORDER=t=>t.done?0:t.end!=null?1:2;
+function sorted(){const now=Date.now();return S.timers.slice().sort((a,b)=>ORDER(a)-ORDER(b)||(a.done?a.doneAt-b.doneAt:remain(a,now)-remain(b,now)))}
+function render(){
+  const now=Date.now(),list=sorted(),run=list.filter(t=>!t.done).length,dn=list.filter(t=>t.done);
+  $('nowCnt').textContent=list.length?(run?run+'つ計っている':'')+(run&&dn.length?'・':'')+(dn.length?dn.length+'つできた':''):'';
+  $('cards').innerHTML=list.length?list.map(t=>{
+    const st=t.done?'done':t.end!=null?'run':'paused';
+    const sub=t.done?'できた！ '+new Date(t.doneAt).toTimeString().slice(0,5):st==='paused'?'止めている':new Date(t.end).toTimeString().slice(0,5)+'にできる';
+    return `<article class="card ${st==='run'?'':st}" data-id="${esc(t.id)}">
+      <h3><span>${esc(t.n)}</span><small data-sub>${esc(sub)}</small></h3>
+      <div class="left num" data-left>${t.done?'できた':esc(fmt(remain(t,now)))}</div>
+      <div class="track" aria-hidden="true"><i data-bar style="width:${t.done?100:Math.min(100,Math.max(0,(1-remain(t,now)/t.sec)*100))}%"></i></div>
+      <div class="acts">${t.done
+        ?`<button class="sbtn fill" type="button" data-a="stop">止める</button><button class="sbtn" type="button" data-a="more">もう1分</button>`
+        :`<button class="sbtn ${st==='paused'?'fill':''}" type="button" data-a="pause">${st==='paused'?'つづける':'一時停止'}</button><button class="sbtn go" type="button" data-a="plus">+1分</button><button class="sbtn warn" type="button" data-a="cancel">やめる</button>`}
+      </div></article>`}).join(''):`<div class="empty">今は何も計っていません。下のボタンを押すと、すぐに計りはじめます。いくつでも同時に並べられます。</div>`;
+  /* できたの帯 */
+  $('ring').hidden=!dn.length;
+  if(dn.length){$('ringT').textContent=(dn.length>1?dn.map(t=>'「'+t.n+'」').join(''):'「'+dn[0].n+'」')+'ができた！';$('ringMute').hidden=Date.now()>=ringUntil}
+  else ringUntil=0;
+  renderPre();renderLook();title();wake();
+}
+function title(){const now=Date.now();
+  if(S.timers.some(t=>t.done)){document.title='できた！｜ならべタイマー';return}
+  const r=S.timers.filter(t=>t.end!=null).sort((a,b)=>a.end-b.end)[0];
+  document.title=r?fmt(remain(r,now))+' '+r.n+'｜ならべタイマー':'ならべタイマー'}
+/* 毎秒の書きかえは、数字と棒だけ */
+function tick(){if(check())return;const now=Date.now();
+  S.timers.forEach(t=>{if(t.end==null)return;const c=$('cards').querySelector(`[data-id="${CSS.escape(t.id)}"]`);if(!c)return;
+    c.querySelector('[data-left]').textContent=fmt(remain(t,now));
+    c.querySelector('[data-bar]').style.width=Math.min(100,Math.max(0,(1-remain(t,now)/t.sec)*100))+'%'});
+  if(S.timers.some(t=>t.done)&&now<ringUntil&&now-lastBeep>=1000){lastBeep=now;beep()}
+  if(!$('ring').hidden)$('ringMute').hidden=now>=ringUntil;
+  title()}
+setInterval(tick,250);
+
+$('cards').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;
+  const id=b.closest('[data-id]').dataset.id,t=S.timers.find(x=>x.id===id);if(!t)return;const now=Date.now(),a=b.dataset.a;
+  if(a==='stop'){S.timers=S.timers.filter(x=>x!==t);save();render();return}
+  if(a==='more'){t.done=false;t.doneAt=null;t.sec=60;t.end=now+60000;save();render();toast('「'+t.n+'」をもう1分計ります');return}
+  if(a==='pause'){if(t.end!=null){t.left=Math.max(0,t.end-now);t.end=null}else{t.end=now+t.left;t.left=null}save();render();return}
+  if(a==='plus'){if(t.end!=null)t.end+=60000;else t.left+=60000;t.sec=Math.min(MAXS+3600,t.sec+60);save();render();return}
+  if(a==='cancel')arm(b,'もう一度でやめる',()=>{S.timers=S.timers.filter(x=>x!==t);save();render();toast('「'+t.n+'」をやめました')})});
+$('ringMute').addEventListener('click',()=>{ringUntil=0;$('ringMute').hidden=true;if(navigator.vibrate)try{navigator.vibrate(0)}catch(e){}});
+$('ringAll').addEventListener('click',()=>{ringUntil=0;S.timers=S.timers.filter(t=>!t.done);save();render()});
+
+/* ---- ワンタップのボタン ---- */
+let editing=false;
+function renderPre(){
+  $('pre').innerHTML=S.presets.length?S.presets.map(p=>`<button class="p" type="button" data-p="${esc(p.id)}"><span>${esc(p.n)}</span><b class="num">${esc(fmt(p.sec))}</b></button>`).join('')
+    :`<div class="empty" style="grid-column:1/-1">ボタンがありません。下の「時間を決めて始める」で時間を決めて「ボタンに登録」を押すと増えます。</div>`;
+  $('edT').textContent=editing?'並べかえ・消すを終わる':'ボタンを並べかえ・消す';$('edT').setAttribute('aria-expanded',editing);
+  $('ed').hidden=!editing;
+  if(editing)$('ed').innerHTML=S.presets.map((p,i)=>`<div><span>${esc(p.n)}<small class="num">${esc(fmt(p.sec))}</small></span>
+    <button class="sbtn" type="button" data-e="up" data-id="${esc(p.id)}" aria-label="${esc(p.n)}を上へ" ${i?'':'disabled'}>↑</button>
+    <button class="sbtn" type="button" data-e="down" data-id="${esc(p.id)}" aria-label="${esc(p.n)}を下へ" ${i<S.presets.length-1?'':'disabled'}>↓</button>
+    <button class="sbtn warn" type="button" data-e="del" data-id="${esc(p.id)}">消す</button></div>`).join('')
+    +`<div style="grid-template-columns:1fr"><button class="sbtn" type="button" data-e="reset">最初のボタンにもどす</button></div>`;
+  const nm=new Set(S.presets.map(p=>p.n));S.log.slice(-200).forEach(l=>nm.add(l.n));
+  $('names').innerHTML=[...nm].slice(0,60).map(n=>`<option value="${esc(n)}">`).join('');
+}
+$('pre').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=S.presets.find(x=>x.id===b.dataset.p);if(p)start(p.n,p.sec)});
+$('edT').addEventListener('click',()=>{editing=!editing;renderPre()});
+$('ed').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b)return;const a=b.dataset.e;
+  if(a==='reset'){arm(b,'もう一度でもどす（今のボタンは消えます）',()=>{S.presets=DEF.map(([n,sec])=>({id:uid()+n.length,n,sec}));save();renderPre();toast('最初のボタンにもどしました')});return}
+  const i=S.presets.findIndex(p=>p.id===b.dataset.id);if(i<0)return;
+  if(a==='up'&&i>0){[S.presets[i-1],S.presets[i]]=[S.presets[i],S.presets[i-1]];save();renderPre()}
+  else if(a==='down'&&i<S.presets.length-1){[S.presets[i+1],S.presets[i]]=[S.presets[i],S.presets[i+1]];save();renderPre()}
+  else if(a==='del')arm(b,'もう一度で消す',()=>{const p=S.presets.splice(i,1)[0];save();renderPre();toast('「'+p.n+'」のボタンを消しました')})});
+
+/* ---- 時間を決める ---- */
+let C=0;
+const showC=()=>{$('cShow').textContent=fmt(C);$('cGo').disabled=$('cAdd').disabled=!C};
+document.querySelector('.steps').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const s=Number(b.dataset.s);C=s?Math.max(0,Math.min(MAXS,C+s)):0;showC()});
+$('cGo').addEventListener('click',()=>{if(!C)return;start($('cName').value,C)});
+$('cAdd').addEventListener('click',()=>{if(!C)return;const n=clean($('cName').value,20);
+  if(!n){toast('ボタンにする名前を「何を計る」に入れてください');$('cName').focus();return}
+  if(S.presets.length>=40){toast('ボタンは40こまでです。使わないものを消してください');return}
+  const same=S.presets.find(p=>p.n===n);
+  if(same){same.sec=C;toast('「'+n+'」のボタンを'+fmtJ(C)+'に直しました')}else{S.presets.push({id:uid(),n,sec:C});toast('「'+n+'」'+fmtJ(C)+'をボタンに登録しました')}
+  save();renderPre()});
+showC();
+
+/* ---- 音とバイブ ---- */
+function renderSet(){
+  $('vol').innerHTML=[[1,'小'],[2,'中'],[3,'大']].map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${S.set.vol===v}">${l}</button>`).join('');
+  const o=[['vib','バイブ',S.set.vib]];
+  if('wakeLock' in navigator)o.push(['wake','計っている間は画面を消さない',S.set.wake]);
+  $('opts').innerHTML=o.map(([k,l,on])=>`<button type="button" data-o="${k}" aria-pressed="${on}">${l}</button>`).join('');
+}
+$('vol').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;S.set.vol=Number(b.dataset.v);save();renderSet();audioReady();beep()});
+$('opts').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b)return;const k=b.dataset.o;S.set[k]=!S.set[k];save();renderSet();if(k==='wake')wake()});
+$('test').addEventListener('click',()=>{audioReady();beep()});
+renderSet();
+/* 画面を消さない（使える端末だけ） */
+let wl=null;
+async function wake(){const need=S.set.wake&&S.timers.some(t=>t.end!=null||t.done);
+  if(need&&!wl&&'wakeLock' in navigator&&document.visibilityState==='visible'){try{wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}catch(e){wl=null}}
+  else if(!need&&wl){const w=wl;wl=null;w.release().catch(()=>{})}}
+
+/* ---- ふり返り ---- */
+function renderLook(){
+  const from=Date.now()-30*864e5,L=S.log.filter(x=>x.t>=from);
+  $('rCnt').innerHTML=esc(L.length)+'<small>回</small>';
+  const tot=L.reduce((a,x)=>a+x.sec,0);
+  $('rSum').innerHTML=tot>=3600?esc(Math.floor(tot/3600))+'<small>時間</small>'+esc(Math.floor(tot%3600/60))+'<small>分</small>':esc(Math.ceil(tot/60))+'<small>分</small>';
+  $('rDays').innerHTML=esc(new Set(L.map(x=>ymd(new Date(x.t)))).size)+'<small>日</small>';
+  const by={};L.forEach(x=>{const r=by[x.n]||(by[x.n]={n:x.n,c:0,last:0,sec:0});r.c++;if(x.t>r.last){r.last=x.t;r.sec=x.sec}});
+  const rows=Object.values(by).sort((a,b)=>b.c-a.c||b.last-a.last).slice(0,5);
+  const inPre=new Set(S.presets.map(p=>p.n));
+  $('tops').innerHTML=rows.length?`<p class="hint" style="margin:8px 0 0">よく使うもの（ボタンにないものは、押すとボタンに登録できます）</p>`+rows.map(r=>`<div><span>${esc(r.n)}</span><span>いつも <b class="num">${esc(fmt(r.sec))}</b></span><span>${inPre.has(r.n)?esc(r.c)+'回':`<button class="sbtn go" type="button" data-reg="${esc(r.n)}" data-sec="${esc(r.sec)}">登録</button>`}</span></div>`).join(''):'';
+  const recent=S.log.slice(-10).reverse();
+  const dd=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+d.toTimeString().slice(0,5)};
+  $('hist').innerHTML=recent.length?recent.map(x=>`<div class="lr"><span class="d num">${esc(dd(x.t))}</span><span class="w">${esc(x.n)}</span><span class="num">${esc(fmt(x.sec))}</span></div>`).join('')
+    :`<p class="hint">最後まで計ったタイマーが、ここに残ります。</p>`;
+}
+$('tops').addEventListener('click',e=>{const b=e.target.closest('[data-reg]');if(!b)return;const n=clean(b.dataset.reg,20),sec=int(b.dataset.sec,1,MAXS,0);
+  if(!n||!sec||S.presets.some(p=>p.n===n))return;if(S.presets.length>=40){toast('ボタンは40こまでです');return}
+  S.presets.push({id:uid(),n,sec});save();render();toast('「'+n+'」をボタンに登録しました')});
+
+/* ---- 書き出し・読み込み ---- */
+$('exp').addEventListener('click',()=>{const out={app:'narabe-timer',v:1,at:new Date().toISOString(),data:{presets:S.presets,log:S.log,set:S.set}};
+  const bl=new Blob([JSON.stringify(out,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='narabe-timer-'+ymd(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('書き出しました')});
+$('imp').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const r=new FileReader();r.onload=()=>{try{const raw=JSON.parse(r.result);if(!raw||raw.app!=='narabe-timer'||!raw.data||typeof raw.data!=='object')throw 0;
+    let np=0,nl=0;
+    if(Array.isArray(raw.data.presets)){const have=new Set(S.presets.map(p=>p.n));raw.data.presets.forEach(x=>{const p=fixP(x);if(!p||have.has(p.n)||S.presets.length>=40)return;p.id=uid();S.presets.push(p);have.add(p.n);np++})}
+    if(Array.isArray(raw.data.log)){const have=new Set(S.log.map(x=>x.t+'|'+x.n));raw.data.log.forEach(x=>{const l=fixL(x);if(!l||have.has(l.t+'|'+l.n))return;S.log.push(l);have.add(l.t+'|'+l.n);nl++})}
+    trim();save();render();toast('ボタンを'+np+'こ、記録を'+nl+'件 読み込みました')}catch(err){toast('このファイルは読み込めませんでした')}};r.readAsText(f)});
+$('wipe').addEventListener('click',e=>arm(e.currentTarget,'もう一度押すと全部消えます',()=>{localStorage.removeItem(KEY);load();ringUntil=0;editing=false;render();renderSet();toast('ぜんぶ消しました')}));
+
+check();render();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){check();render()}});
+}
+</script>
