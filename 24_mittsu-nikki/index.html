@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>みっつ日記</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="みっつ日記">
+<!-- /PWA -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 「今日、何がよかった？」を3つだけ。1分で書けて、あとで読み返して元気が出る
+   IDEA: 1日に「よかったこと」を3行だけ書く日記。続いた日数・月のカレンダー・前の同じ日・さがす
+   COLOUR and TYPE: 白・黒・インクの青 #2563eb / Archivo 800 + Noto Sans JP
+   LAYOUT: 日付の切りかえ、3行と気分、続いた日数、ひと月のカレンダー、読み返す（1週間前・1か月前・1年前・ランダム）、さがす、書き出し */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0b0f1a);--ink:light-dark(#111,#eef2fb);--sub:light-dark(#4f5566,#aab3c8);
+  --line:light-dark(#111,#e3e9f7);--rule:light-dark(#d9deea,#2a3350);--soft:light-dark(#f2f5fc,#141b2e);
+  --ac:light-dark(#2563eb,#93b4ff);--onAc:light-dark(#fff,#0a1a40);--acSoft:light-dark(#dde7fd,#1b2a52);
+  --c1:light-dark(#c7d7fb,#25386b);--c2:light-dark(#7ea2f3,#3f63c0);--c3:light-dark(#2563eb,#93b4ff)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:26px}
+.num{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+header{border-top:8px solid var(--ac);padding-top:12px}
+h1{font:900 clamp(28px,6vw,40px)/1.05 "Noto Sans JP",sans-serif;margin:0;letter-spacing:.02em}
+h1 span{color:var(--ac)}
+header p{margin:6px 0 0;color:var(--sub);font-size:14px;font-weight:700}
+h2{font:900 20px/1.3 "Noto Sans JP",sans-serif;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;border-bottom:3px solid var(--line);padding-bottom:6px}
+h2 small{font-weight:700;font-size:13px;color:var(--sub)}
+.hint{color:var(--sub);font-size:13px;margin:6px 0 0}
+.note{font-size:12px;color:var(--sub);margin:0}
+input,textarea{font:16px/1.5 "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--rule);border-radius:0;padding:8px 10px;width:100%;min-height:48px}
+textarea{resize:vertical;min-height:56px}
+.sbtn{font:700 14px "Noto Sans JP",sans-serif;min-height:44px;min-width:44px;padding:0 12px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.sbtn.go{border-color:var(--ac);color:var(--ac)}
+.sbtn.fill{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+.sbtn.warn{color:var(--ac);border-color:var(--ac)}
+.sbtn.armed{background:var(--ac);border-color:var(--ac);color:var(--onAc)}
+.sbtn:disabled{opacity:.4;cursor:default}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:700 15px "Noto Sans JP",sans-serif;min-height:44px;padding:0 14px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{border-color:var(--ac);background:var(--ac);color:var(--onAc)}
+/* 日付 */
+.day{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.day .t{text-align:center;display:flex;flex-direction:column;align-items:center}
+.day .t b{font:900 22px/1.2 "Noto Sans JP",sans-serif}
+.day .t small{font-size:13px;font-weight:700;color:var(--sub);min-height:1.5em}
+.day .sbtn{font-size:18px;min-width:52px}
+/* 3行 */
+.three{display:flex;flex-direction:column;gap:10px;border:3px solid var(--line);padding:12px}
+.ln{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start}
+.ln .n{height:48px;display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--ac);border:2px solid var(--ac)}
+.ln.on .n{background:var(--ac);color:var(--onAc)}
+.cnt{font-size:12px;color:var(--sub);text-align:right;margin-top:2px}
+.mood{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:2px solid var(--rule);padding-top:10px}
+.mood .lbl{font-size:13px;font-weight:700;color:var(--sub)}
+.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.saved{font-size:13px;font-weight:700;color:var(--sub)}
+/* 数字 */
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:3px solid var(--line)}
+.sum div{padding:10px 12px;display:flex;flex-direction:column}
+.sum div+div{border-left:3px solid var(--line)}
+.sum small{font-size:12px;font-weight:700;color:var(--sub)}
+.sum b{font-size:30px;line-height:1.15}
+.sum b small{font-size:.5em;color:var(--sub)}
+/* カレンダー */
+.mhead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
+.mhead b{text-align:center;font-size:20px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .w{font-size:12px;font-weight:700;color:var(--sub);text-align:center}
+.cal .w.su{color:#d33}.cal .w.sa{color:var(--ac)}
+.cal button{min-height:46px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);font:800 15px "Archivo",sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px}
+.cal button i{display:flex;gap:2px}
+.cal button i s{width:6px;height:6px;border-radius:50%;background:var(--ac);text-decoration:none}
+.cal button.l1{background:var(--c1)}
+.cal button.l2{background:var(--c2);color:light-dark(#0a1a40,#fff)}
+.cal button.l3{background:var(--c3);color:var(--onAc)}
+.cal button.l2 i s,.cal button.l3 i s{background:currentColor}
+.cal button.today{border-color:var(--line);border-width:3px}
+.cal button.sel{outline:3px solid var(--ac);outline-offset:1px}
+.cal button.fut{opacity:.35;cursor:default}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:8px;align-items:center}
+.legend span{display:inline-flex;gap:4px;align-items:center}
+.legend em{display:inline-block;width:14px;height:14px;border:2px solid var(--rule)}
+/* 読み返す */
+.back3{display:flex;flex-direction:column;gap:10px}
+.memo{border:2px solid var(--line);padding:10px 12px}
+.memo h3{margin:0 0 4px;font:900 15px/1.4 "Noto Sans JP",sans-serif;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.memo h3 small{font-weight:700;color:var(--sub);font-size:12px}
+.memo ol{margin:0;padding-left:1.4em}
+.memo li{overflow-wrap:anywhere}
+.memo .go{margin-top:8px}
+.empty{border:2px dashed var(--rule);padding:16px;text-align:center;color:var(--sub);font-weight:700}
+/* さがす */
+.hits{display:flex;flex-direction:column;border-top:2px solid var(--line);margin-top:10px}
+.hit{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--rule);align-items:baseline;width:100%;background:none;border-left:0;border-right:0;border-top:0;color:var(--ink);font:15px/1.5 "Noto Sans JP",sans-serif;text-align:left;cursor:pointer;min-height:44px}
+.hit .d{color:var(--sub);font-size:13px;font-weight:700;white-space:nowrap}
+.hit span{overflow-wrap:anywhere}
+mark{background:var(--acSoft);color:inherit;font-weight:700}
+details.box2{border:2px solid var(--line);padding:2px 14px}
+details.box2[open]{padding-bottom:14px}
+details summary{cursor:pointer;font-weight:900;min-height:48px;display:flex;align-items:center}
+.backup{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 0}
+.backup label{position:relative}
+.backup label input{position:absolute;opacity:0;width:1px;height:1px}
+.backup label:focus-within{outline:3px solid var(--ac);outline-offset:2px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 32px);z-index:5}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion: no-preference){
+  html{scroll-behavior:smooth}
+  .ln.on .n{animation:pop .25s ease-out}
+  @keyframes pop{from{transform:scale(.8)}to{transform:scale(1)}}
+}
+@media (prefers-reduced-motion: reduce){.toast{transition:none}}
+@media (max-width:420px){.sum b{font-size:24px}.cal button{min-height:44px;font-size:14px}}
+</style>
+<div class="wrap">
+  <header>
+    <h1>みっつ<span>日記</span></h1>
+    <p>今日の「よかったこと」を3つだけ書く日記。1分で書けて、あとで読み返すと少し元気が出ます。</p>
+  </header>
+
+  <section aria-labelledby="hDay">
+    <h2 id="hDay">書く <small>小さなことで大丈夫</small></h2>
+    <div class="day">
+      <button class="sbtn" id="prev" type="button" aria-label="前の日">◀</button>
+      <div class="t"><b id="dayT"></b><small id="dayS"></small></div>
+      <button class="sbtn" id="next" type="button" aria-label="次の日">▶</button>
+    </div>
+    <div class="three" id="three" style="margin-top:10px">
+      <div class="ln" id="ln0"><span class="n num" aria-hidden="true">1</span><div><textarea id="a0" rows="2" maxlength="100" aria-label="よかったこと 1"></textarea><div class="cnt" id="c0"></div></div></div>
+      <div class="ln" id="ln1"><span class="n num" aria-hidden="true">2</span><div><textarea id="a1" rows="2" maxlength="100" aria-label="よかったこと 2"></textarea><div class="cnt" id="c1"></div></div></div>
+      <div class="ln" id="ln2"><span class="n num" aria-hidden="true">3</span><div><textarea id="a2" rows="2" maxlength="100" aria-label="よかったこと 3"></textarea><div class="cnt" id="c2"></div></div></div>
+      <div class="mood"><span class="lbl" id="moodL">今日の気分</span><div class="chips" id="mood"></div></div>
+      <div class="foot"><span class="saved" id="saved" aria-live="polite"></span>
+        <div class="chips"><button class="sbtn" id="ask" type="button">ほかの問いかけ</button><button class="sbtn go" id="copy" type="button">この日をコピー</button><button class="sbtn" id="goToday" type="button" hidden>今日へ</button></div></div>
+    </div>
+    <p class="hint">書くとそのまま保存されます（保存ボタンはありません）。1つだけの日も、空けた日も、それで大丈夫。</p>
+  </section>
+
+  <section aria-labelledby="hSum">
+    <h2 id="hSum">続きぐあい</h2>
+    <div class="sum">
+      <div><small>続いている</small><b class="num" id="sStreak">0<small>日</small></b></div>
+      <div><small>今月書いた日</small><b class="num" id="sMonth">0<small>日</small></b></div>
+      <div><small>よかったこと</small><b class="num" id="sAll">0<small>こ</small></b></div>
+    </div>
+    <p class="hint" id="sBest"></p>
+  </section>
+
+  <section aria-labelledby="hCal">
+    <h2 id="hCal">ひと月 <small>日をおすと、その日を開きます</small></h2>
+    <div class="mhead">
+      <button class="sbtn" id="mPrev" type="button" aria-label="前の月">◀</button>
+      <b class="num" id="mT"></b>
+      <button class="sbtn" id="mNext" type="button" aria-label="次の月">▶</button>
+    </div>
+    <div class="cal" id="cal"></div>
+    <div class="legend"><span><em style="background:var(--c1)"></em>1こ</span><span><em style="background:var(--c2)"></em>2こ</span><span><em style="background:var(--c3)"></em>3こ</span><span>太い枠＝今日</span></div>
+  </section>
+
+  <section aria-labelledby="hBack">
+    <h2 id="hBack">読み返す</h2>
+    <div class="back3" id="back3"></div>
+    <div class="chips" style="margin-top:10px"><button class="sbtn go" id="rand" type="button">ランダムにひとつ読む</button></div>
+    <div id="randOut" style="margin-top:10px"></div>
+  </section>
+
+  <section aria-labelledby="hFind">
+    <h2 id="hFind">さがす</h2>
+    <input id="q" type="search" placeholder="ことばでさがす（例：ごはん、散歩）" maxlength="40" aria-label="ことばでさがす">
+    <p class="hint" id="qInfo"></p>
+    <div class="hits" id="hits" hidden></div>
+  </section>
+
+  <details class="box2">
+    <summary>書き出し・読み込み・ぜんぶ消す</summary>
+    <div class="backup">
+      <button class="sbtn go" id="exp" type="button">書き出す（JSON）</button>
+      <button class="sbtn" id="expTxt" type="button">文字で書き出す（.txt）</button>
+      <label class="sbtn">読み込む<input id="imp" type="file" accept="application/json,.json"></label>
+      <button class="sbtn warn" id="wipe" type="button">ぜんぶ消す</button>
+    </div>
+    <p class="note">日記はこの端末のブラウザの中だけに保存されます。どこにも送りません。機種変更のときは書き出して、新しい端末で読み込んでください。読み込みは今の日記に足し合わせます（同じ日がどちらにもあるときは、あとで書いたほうを残します）。</p>
+  </details>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* PWA：自前の置き場（GitHub Pagesなど）でだけ service worker を登録。claude.ai のArtifactの中では何もしない */
+if('serviceWorker' in navigator&&!window.claude&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+<script>
+{
+const KEY='mittsu-nikki:v1';
+const MAXLEN=100;
+const MOODS=[{v:1,t:'いまいち'},{v:2,t:'ふつう'},{v:3,t:'いい'},{v:4,t:'とてもいい'}];
+const ASKS=[
+  'おいしかったものは？','ありがとうと思ったことは？','うまくいったことは？','笑ったことは？',
+  'ほっとした時間は？','きれいだと思ったものは？','やってよかったことは？','少しだけ進んだことは？',
+  'だれかにしてもらったことは？','気持ちよかったことは？','新しく知ったことは？','自分をほめたいことは？',
+  '楽しみにしていることは？','体が喜んだことは？','いい音・いいにおいは？','がまんせずにできたことは？'];
+const WD=['日','月','火','水','木','金','土'];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const today=()=>ymd(new Date());
+const label=s=>{const d=parse(s);return (d.getMonth()+1)+'月'+d.getDate()+'日（'+WD[d.getDay()]+'）'};
+const labelY=s=>{const d=parse(s);return d.getFullYear()+'年'+label(s)};
+const isDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&ymd(parse(s))===s;
+
+let S;
+function blank(){return{days:{}}}
+function clean(e){
+  if(!e||typeof e!=='object')return null;
+  const a=Array.isArray(e.a)?e.a.slice(0,3).map(x=>typeof x==='string'?x.slice(0,MAXLEN):''):[];
+  while(a.length<3)a.push('');
+  const m=[1,2,3,4].includes(e.m)?e.m:0;
+  const t=Number.isFinite(e.t)?e.t:0;
+  return{a,m,t};
+}
+function load(){let raw;try{raw=JSON.parse(localStorage.getItem(KEY))}catch(e){raw=null}
+  S=blank();
+  if(raw&&raw.days&&typeof raw.days==='object'){for(const k in raw.days){if(!isDay(k))continue;const e=clean(raw.days[k]);if(e&&hasAny(e))S.days[k]=e}}
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('保存できませんでした（容量がいっぱいかもしれません）')}}
+const hasAny=e=>!!e&&(e.a.some(x=>x.trim())||e.m>0);
+const count=e=>e?e.a.filter(x=>x.trim()).length:0;
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
+function arm(b,lbl,fn){if(b.dataset.armed){fn();return}const o=b.textContent;b.dataset.armed='1';b.classList.add('armed');b.textContent=lbl;
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.classList.remove('armed');b.textContent=o}},3000)}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+let cur=today();          /* 開いている日 */
+let mon=cur.slice(0,7);   /* カレンダーの月 YYYY-MM */
+let askOff=0;
+
+/* ---- 書く ---- */
+function askFor(s,i){const d=parse(s);const base=(d.getFullYear()*372+d.getMonth()*31+d.getDate())*3;return ASKS[(base+i+askOff*3)%ASKS.length]}
+function renderDay(){
+  const t=today();
+  $('dayT').textContent=label(cur);
+  const diff=Math.round((parse(t)-parse(cur))/864e5);
+  $('dayS').textContent=diff===0?'今日':diff===1?'きのう':diff===2?'おととい':diff+'日前';
+  $('next').disabled=cur>=t;
+  $('goToday').hidden=cur===t;
+  const e=S.days[cur];
+  for(let i=0;i<3;i++){
+    const ta=$('a'+i);const v=e?e.a[i]:'';
+    if(document.activeElement!==ta)ta.value=v;
+    ta.placeholder=askFor(cur,i);
+    $('ln'+i).classList.toggle('on',!!ta.value.trim());
+    $('c'+i).textContent=ta.value.length?ta.value.length+' / '+MAXLEN:'';
+  }
+  $('moodL').textContent=diff===0?'今日の気分':'この日の気分';
+  const mb=$('mood');mb.textContent='';
+  for(const m of MOODS){const b=el('button',null,m.t);b.type='button';b.setAttribute('aria-pressed',String(!!e&&e.m===m.v));
+    b.addEventListener('click',()=>{const x=entry();x.m=x.m===m.v?0:m.v;commit();renderDay()});mb.appendChild(b)}
+  $('saved').textContent=e&&e.t?'保存しました '+new Date(e.t).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}):'';
+}
+function entry(){if(!S.days[cur])S.days[cur]={a:['','',''],m:0,t:0};return S.days[cur]}
+function commit(){const e=S.days[cur];if(e){e.t=Date.now();if(!hasAny(e))delete S.days[cur]}save();renderStats();renderCal();renderBack()}
+let wt,dirty=false;
+for(let i=0;i<3;i++){
+  const ta=$('a'+i);
+  ta.addEventListener('input',()=>{
+    const v=ta.value.replace(/[\r\n]+/g,' ');if(v!==ta.value)ta.value=v;
+    const e=entry();const was=!!e.a[i].trim();e.a[i]=v.slice(0,MAXLEN);
+    $('ln'+i).classList.toggle('on',!!v.trim());$('c'+i).textContent=v.length?v.length+' / '+MAXLEN:'';
+    dirty=true;clearTimeout(wt);wt=setTimeout(()=>{dirty=false;commit();renderDay()},400);
+    if(!was&&v.trim()&&cur===today()&&count(e)===3)toast('今日の3つ、そろいました');
+  });
+  ta.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();if(i<2)$('a'+(i+1)).focus();else ta.blur()}});
+}
+function go(s){clearTimeout(wt);if(dirty){dirty=false;commit()}cur=s;if(cur>today())cur=today();mon=cur.slice(0,7);renderAll()}
+$('prev').addEventListener('click',()=>go(addDays(cur,-1)));
+$('next').addEventListener('click',()=>go(addDays(cur,1)));
+$('goToday').addEventListener('click',()=>go(today()));
+$('ask').addEventListener('click',()=>{askOff++;renderDay();$('a0').focus()});
+function asText(s){const e=S.days[s];const lines=[labelY(s)];if(e){e.a.forEach((x,i)=>{if(x.trim())lines.push((i+1)+'. '+x.trim())});const m=MOODS.find(m=>m.v===e.m);if(m)lines.push('気分：'+m.t)}return lines.join('\n')}
+$('copy').addEventListener('click',async()=>{if(!count(S.days[cur])){toast('まだ何も書いていません');return}
+  try{await navigator.clipboard.writeText(asText(cur));toast('コピーしました')}catch(e){toast('コピーできませんでした')}});
+
+/* ---- 続きぐあい ---- */
+function streakFrom(s){let n=0;while(count(S.days[s])>0){n++;s=addDays(s,-1)}return n}
+function renderStats(){
+  const t=today();
+  const st=count(S.days[t])?streakFrom(t):streakFrom(addDays(t,-1));
+  $('sStreak').innerHTML='';$('sStreak').append(String(st),el('small',null,'日'));
+  const m=t.slice(0,7);let md=0,all=0,days=0,best=0,run=0,prev=null;
+  const keys=Object.keys(S.days).sort();
+  for(const k of keys){const c=count(S.days[k]);if(!c)continue;all+=c;days++;if(k.startsWith(m))md++;
+    run=(prev&&addDays(prev,1)===k)?run+1:1;prev=k;if(run>best)best=run}
+  $('sMonth').innerHTML='';$('sMonth').append(String(md),el('small',null,'日'));
+  $('sAll').innerHTML='';$('sAll').append(String(all),el('small',null,'こ'));
+  $('sBest').textContent=days?'これまで書いた日：'+days+'日／いちばん長く続いたのは '+best+'日。'+(count(S.days[t])?'':'今日はまだです。'):'まだ書いた日はありません。今日の1つ目からどうぞ。';
+}
+
+/* ---- カレンダー ---- */
+function renderCal(){
+  const[y,mm]=mon.split('-').map(Number);
+  $('mT').textContent=y+'年'+mm+'月';
+  const t=today();
+  $('mNext').disabled=mon>=t.slice(0,7);
+  const c=$('cal');c.textContent='';
+  WD.forEach((w,i)=>c.appendChild(el('span','w'+(i===0?' su':i===6?' sa':''),w)));
+  const first=new Date(y,mm-1,1);const n=new Date(y,mm,0).getDate();
+  for(let i=0;i<first.getDay();i++)c.appendChild(el('span'));
+  for(let d=1;d<=n;d++){
+    const s=y+'-'+pad(mm)+'-'+pad(d);const k=count(S.days[s]);
+    const b=el('button','num'+(k?' l'+k:'')+(s===t?' today':'')+(s===cur?' sel':'')+(s>t?' fut':''));
+    b.type='button';b.appendChild(el('span',null,String(d)));
+    const dots=el('i');for(let j=0;j<k;j++)dots.appendChild(el('s'));b.appendChild(dots);
+    b.setAttribute('aria-label',label(s)+(k?'、'+k+'こ':'、なし'));
+    if(s>t)b.disabled=true;else b.addEventListener('click',()=>{go(s);$('hDay').scrollIntoView()});
+    c.appendChild(b);
+  }
+}
+$('mPrev').addEventListener('click',()=>{const[y,m]=mon.split('-').map(Number);const d=new Date(y,m-2,1);mon=d.getFullYear()+'-'+pad(d.getMonth()+1);renderCal()});
+$('mNext').addEventListener('click',()=>{const[y,m]=mon.split('-').map(Number);const d=new Date(y,m,1);mon=d.getFullYear()+'-'+pad(d.getMonth()+1);if(mon>today().slice(0,7))mon=today().slice(0,7);renderCal()});
+
+/* ---- 読み返す ---- */
+function memo(title,s){
+  const box=el('div','memo');const h=el('h3',null,title);h.appendChild(el('small',null,labelY(s)));box.appendChild(h);
+  const ol=el('ol');S.days[s].a.forEach(x=>{if(x.trim())ol.appendChild(el('li',null,x.trim()))});box.appendChild(ol);
+  const m=MOODS.find(m=>m.v===S.days[s].m);if(m)box.appendChild(el('p','note','気分：'+m.t));
+  const b=el('button','sbtn go','この日を開く');b.type='button';b.addEventListener('click',()=>{go(s);$('hDay').scrollIntoView()});box.appendChild(b);
+  return box;
+}
+function monthsAgo(s,n){const d=parse(s);const day=d.getDate();const x=new Date(d.getFullYear(),d.getMonth()-n,1);const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(day,last));return ymd(x)}
+function renderBack(){
+  const w=$('back3');w.textContent='';const t=today();
+  const list=[['1週間前',addDays(t,-7)],['1か月前',monthsAgo(t,1)],['1年前',monthsAgo(t,12)]];
+  let any=false;
+  for(const[ti,s]of list){if(count(S.days[s])){w.appendChild(memo(ti+'のきょう',s));any=true}}
+  if(!any)w.appendChild(el('div','empty','1週間前・1か月前・1年前に書いた日があると、ここに出ます。'));
+}
+let lastRand=null;
+$('rand').addEventListener('click',()=>{
+  const ks=Object.keys(S.days).filter(k=>count(S.days[k]));const o=$('randOut');o.textContent='';
+  if(!ks.length){o.appendChild(el('div','empty','まだ書いた日がありません。'));return}
+  let k;do{k=ks[Math.floor(Math.random()*ks.length)]}while(ks.length>1&&k===lastRand);lastRand=k;
+  o.appendChild(memo('ランダムにひとつ',k));
+});
+
+/* ---- さがす ---- */
+function hl(text,q){const f=document.createDocumentFragment();const lo=text.toLowerCase(),ql=q.toLowerCase();let i=0,j;
+  while((j=lo.indexOf(ql,i))>=0){f.append(text.slice(i,j));f.appendChild(el('mark',null,text.slice(j,j+q.length)));i=j+q.length}f.append(text.slice(i));return f}
+function renderFind(){
+  const q=$('q').value.trim();const h=$('hits');h.textContent='';
+  if(!q){h.hidden=true;$('qInfo').textContent='';return}
+  const out=[];const ql=q.toLowerCase();
+  for(const k of Object.keys(S.days).sort().reverse()){for(const x of S.days[k].a){if(x.trim()&&x.toLowerCase().includes(ql))out.push([k,x.trim()])}}
+  $('qInfo').textContent=out.length?out.length+'こ見つかりました'+(out.length>100?'（新しい100こを表示）':''):'見つかりませんでした';
+  h.hidden=!out.length;
+  for(const[k,x]of out.slice(0,100)){const b=el('button','hit');b.type='button';
+    const d=parse(k);b.appendChild(el('span','d',d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()));const sp=el('span');sp.appendChild(hl(x,q));b.appendChild(sp);
+    b.addEventListener('click',()=>{go(k);$('hDay').scrollIntoView()});h.appendChild(b)}
+}
+let qt;$('q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(renderFind,150)});
+
+/* ---- 書き出し・読み込み ---- */
+function download(name,text,type){const bl=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('exp').addEventListener('click',()=>{download('mittsu-nikki-'+today()+'.json',JSON.stringify({app:'mittsu-nikki',v:1,at:new Date().toISOString(),data:{days:S.days}},null,1),'application/json');toast('書き出しました')});
+$('expTxt').addEventListener('click',()=>{const ks=Object.keys(S.days).filter(k=>count(S.days[k])).sort();if(!ks.length){toast('まだ書いた日がありません');return}
+  download('mittsu-nikki-'+today()+'.txt',ks.map(asText).join('\n\n')+'\n','text/plain');toast('書き出しました')});
+$('imp').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const r=new FileReader();r.onload=()=>{try{const raw=JSON.parse(r.result);if(!raw||raw.app!=='mittsu-nikki'||!raw.data||typeof raw.data.days!=='object'||!raw.data.days)throw 0;
+    let add=0,upd=0;
+    for(const k in raw.data.days){if(!isDay(k))continue;const x=clean(raw.data.days[k]);if(!x||!hasAny(x))continue;
+      const mine=S.days[k];if(!mine){S.days[k]=x;add++}else if(x.t>mine.t){S.days[k]=x;upd++}}
+    save();renderAll();toast('読み込みました（新しい日 '+add+'・上書き '+upd+'）')}catch(err){toast('このアプリの書き出しファイルではないようです')}};
+  r.readAsText(f)});
+$('wipe').addEventListener('click',e=>arm(e.currentTarget,'もう一度押すと全部消えます',()=>{localStorage.removeItem(KEY);load();cur=today();mon=cur.slice(0,7);renderAll();toast('ぜんぶ消しました')}));
+
+function renderAll(){renderDay();renderStats();renderCal();renderBack();renderFind()}
+load();renderAll();
+/* 日付が変わったら（夜ふかし・開きっぱなし）今日を追いかける */
+let lastToday=today();
+function tick(){const t=today();if(t!==lastToday){const wasToday=cur===lastToday;lastToday=t;if(wasToday)go(t);else renderAll()}}
+setInterval(tick,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+/* ほかのタブで書いたら合わせる */
+addEventListener('storage',e=>{if(e.key===KEY){load();renderAll()}});
+}
+</script>
+</html>

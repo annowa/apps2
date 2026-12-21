@@ -1,0 +1,17 @@
+{
+  "name": "みっつ日記",
+  "short_name": "みっつ日記",
+  "description": "今日の「よかったこと」を3つだけ書く日記。続いた日数・月のカレンダー・1週間前や1年前の同じ日を読み返せる",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
